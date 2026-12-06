@@ -23,29 +23,22 @@
     .container { max-width: 580px; margin: 0 auto; }
 
     .header {
-      position: relative;
       background: var(--primary);
       color: white;
       border-radius: 14px 14px 0 0;
       display: flex;
       align-items: center;
       justify-content: center;
-      overflow: visible;
-      min-height: 136px;
-      padding: 48px 16px 16px;
+      gap: 14px;
+      min-height: 112px;
+      padding: 16px;
     }
     .header-logo {
-      position: absolute;
-      top: -14px;
-      left: 50%;
-      transform: translateX(-50%);
-      width: 68px;
-      height: 68px;
+      width: 72px;
+      height: 80px;
       object-fit: contain;
-      background: #ffffff;
-      border: 4px solid white;
-      border-radius: 50%;
-      box-shadow: 0 3px 10px rgba(0,0,0,0.2);
+      background: transparent;
+      flex-shrink: 0;
       display: block;
     }
     .header-text {
@@ -54,7 +47,6 @@
       justify-content: center;
       align-items: center;
       text-align: center;
-      width: 100%;
     }
     .header-text h1 { margin: 0; font-size: 1.25rem; letter-spacing: 0.4px; }
     .header-text p { margin: 4px 0 0; font-size: 0.92rem; opacity: 0.95; font-weight: 500; }
@@ -440,7 +432,7 @@
             </tr>
             <tr>
               <td>📍 Lugar</td>
-              <td class="lugar-destacado">Instalaciones del Colegio San Diego (Edificio del nivel primario)</td>
+              <td class="lugar-destacado">Colegio San Diego (Edificio del nivel primario)</td>
             </tr>
           </table>
 
@@ -650,6 +642,16 @@
       email: document.getElementById("email").value.trim(),
       pin: document.getElementById("pin").value.trim()
     };
+
+    if (!payload.padre) {
+      mostrarError("Completá el nombre del Invitado 1 para generar la invitación.");
+      document.getElementById("padre").focus();
+      return;
+    }
+
+    if (!payload.acompanante && !window.confirm("Ud. no ha completado el Acompañante 2. ¿Está seguro de continuar?")) {
+      return;
+    }
 
     const btn = document.getElementById("btn-enviar");
     btn.disabled = true;
