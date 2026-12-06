@@ -246,6 +246,22 @@
       color: #4b5563;
     }
 
+    .qr-acreditacion {
+      margin-top: 16px;
+      padding: 16px;
+      border: 1px solid #dbeafe;
+      border-radius: 10px;
+      background: #f8fafc;
+      text-align: center;
+      break-inside: avoid;
+    }
+    .qr-acreditacion h3 { margin: 0 0 6px; color: var(--primary); font-size: 1rem; }
+    .qr-acreditacion p { margin: 4px 0 0; font-size: 0.84rem; color: #4b5563; }
+    #inv-qr-code { margin: 10px auto 0; }
+    #inv-qr-code svg { display: block; width: min(220px, 100%); height: auto; margin: auto; }
+    #inv-qr-aviso { color: #92400e; font-size: 0.85rem; }
+    .staff-access { text-align: center; font-size: .85rem; margin: 14px 0 0; }
+
     .pin-box {
       background: #f3f4f6;
       border-radius: 8px;
@@ -317,6 +333,7 @@
     @media print {
       body { background: white; padding: 0; }
       .header, .tabs, #form-section, .actions, .pin-box, .alert { display: none !important; }
+      .staff-access { display: none !important; }
       .card { box-shadow: none; padding: 0; }
       #invitacion-section { display: block !important; }
     }
@@ -445,6 +462,12 @@
           <div class="nota-evento">
             ℹ️ Se recomienda ser puntual y asistir con vestimenta adecuada a la ocasión.
           </div>
+          <div class="qr-acreditacion">
+            <h3>QR de acreditación grupal</h3>
+            <p>Al escanearlo, el personal verá la lista y marcará quiénes ingresaron.</p>
+            <div id="inv-qr-code" aria-label="Código QR de la invitación"></div>
+            <p id="inv-qr-aviso" role="status"></p>
+          </div>
         </div>
       </div>
 
@@ -460,6 +483,9 @@
       </div>
     </div>
   </div>
+  <p class="staff-access">
+    <a href="acreditar.html">Acceso de personal</a>
+  </p>
 </div>
 
 <dialog id="invitacion-modal" aria-labelledby="invitacion-modal-title">
@@ -485,6 +511,7 @@
   </form>
 </dialog>
 
+<script src="qrcode-generator.js"></script>
 <script>
   // ⚠️ REEMPLAZAR CON LA URL DE TU IMPLEMENTACIÓN DE GOOGLE APPS SCRIPT
   const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbxzvJDOgtPmwEpM4y90hnEncBAJWQ1lh9NT5QBleGfl4S_9MS3yOwdsFEeOic9TfBvN/exec";
@@ -627,7 +654,7 @@
       const versionResp = await fetch(SCRIPT_URL + "?accion=version");
       const version = await versionResp.json();
       if (solicitudId !== solicitudEdicionId) return;
-      if (!versionResp.ok || !version.ok || version.apiVersion !== 2) {
+      if (!versionResp.ok || !version.ok || version.apiVersion !== 3) {
         mostrarError("El servicio de invitaciones está desactualizado. Actualizá el despliegue de Google Apps Script e intentá nuevamente.");
         return;
       }
@@ -763,7 +790,8 @@
         acomp5: res.acomp5,
         email: res.email,
         ubicacion: res.ubicacion,
-        pin: res.pin
+        pin: res.pin,
+        qrToken: res.qrToken
       }));
 
       mostrarInvitacion(res);
@@ -784,6 +812,7 @@
     document.getElementById("inv-alumno").textContent = datos.alumno;
     document.getElementById("inv-ubicacion").textContent = datos.ubicacion;
     document.getElementById("inv-pin").textContent = datos.pin;
+    mostrarQrInvitacion(datos.qrToken, datos.qrError);
 
     const lineaPadre = document.getElementById("inv-padre-linea");
     if (datos.padre) {
@@ -850,14 +879,53 @@
     document.getElementById("btn-whatsapp").href = "https://wa.me/?text=" + encodeURIComponent(textoWA);
   }
 
-  function cargarDesdeLocal() {
+  function mostrarQrInvitacion(token, error) {
+    const contenedor = document.getElementById("inv-qr-code");
+    const aviso = document.getElementById("inv-qr-aviso");
+    contenedor.innerHTML = "";
+
+    if (!token || typeof qrcode !== "function") {
+      aviso.textContent = error || "El QR todavía no está disponible. Conectate a internet y volvé a cargar la invitación.";
+      return;
+    }
+
+    const qr = qrcode(0, "M");
+    qr.addData(token);
+    qr.make();
+    contenedor.innerHTML = qr.createSvgTag(5, 4);
+    aviso.textContent = "";
+  }
+
+  async function cargarDesdeLocal() {
     const guardado = obtenerRegistroLocal();
     if (!guardado) return;
-    mostrarInvitacion({
-      ...guardado,
-      mailEnviado: false,
-      email: ""
-    });
+
+    let datos = { ...guardado, mailEnviado: false, email: "" };
+    if (!guardado.qrToken && guardado.alumno && guardado.pin) {
+      try {
+        const versionResp = await fetch(SCRIPT_URL + "?accion=version");
+        const version = await versionResp.json();
+        if (!versionResp.ok || !version.ok || version.apiVersion !== 3) {
+          throw new Error("El servicio todavía no está actualizado para generar el QR.");
+        }
+
+        const resp = await fetch(SCRIPT_URL, {
+          method: "POST",
+          body: JSON.stringify({ accion: "consultar", alumno: guardado.alumno, pin: guardado.pin })
+        });
+        const res = await resp.json();
+        if (!res.ok) throw new Error(res.error || "No se pudo recuperar el QR.");
+
+        datos = { ...guardado, ...res, mailEnviado: false };
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({
+          ...guardado,
+          qrToken: res.qrToken
+        }));
+      } catch (err) {
+        datos.qrError = "No se pudo cargar el QR desde la planilla. Verificá la conexión y que Apps Script esté actualizado.";
+      }
+    }
+    mostrarInvitacion(datos);
   }
 
   async function volverAEditar() {

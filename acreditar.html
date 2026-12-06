@@ -1,0 +1,608 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Acreditación de ingreso - Colegio San Diego</title>
+  <style>
+    :root {
+      --primary: #1e3a8a;
+      --primary-light: #eff6ff;
+      --text: #1f2937;
+      --muted: #6b7280;
+      --border: #d1d5db;
+      --success: #166534;
+      --warning: #92400e;
+      --danger: #991b1b;
+    }
+
+    * { box-sizing: border-box; font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; }
+    body { margin: 0; padding: 18px; color: var(--text); background: #f3f4f6; }
+    .container { max-width: 900px; margin: 0 auto; }
+    .card { background: white; border-radius: 12px; padding: 20px; margin-bottom: 16px; box-shadow: 0 4px 16px rgba(0,0,0,0.07); }
+    h1 { margin: 0; color: var(--primary); font-size: 1.5rem; }
+    h2 { margin: 0 0 14px; font-size: 1.15rem; }
+    p { line-height: 1.5; }
+    label { display: block; margin: 10px 0 5px; font-weight: 600; font-size: 0.9rem; }
+    input, select {
+      width: 100%;
+      padding: 11px 12px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 1rem;
+      background: white;
+    }
+    input:focus, select:focus { outline: 2px solid #93c5fd; border-color: var(--primary); }
+    button {
+      border: 0;
+      border-radius: 8px;
+      padding: 11px 14px;
+      font-size: 0.95rem;
+      font-weight: 650;
+      cursor: pointer;
+    }
+    button:disabled { opacity: 0.55; cursor: not-allowed; }
+    .primary { color: white; background: var(--primary); }
+    .secondary { color: var(--text); background: #e5e7eb; }
+    .danger { color: white; background: #b91c1c; }
+    .full { width: 100%; margin-top: 12px; }
+    .header { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+    .header p { margin: 4px 0 0; color: var(--muted); }
+    .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(145px, 1fr)); gap: 10px; }
+    .stat { border-radius: 10px; background: var(--primary-light); padding: 14px; }
+    .stat strong { display: block; color: var(--primary); font-size: 1.7rem; }
+    .stat span { color: #334155; font-size: 0.84rem; }
+    .muted { color: var(--muted); font-size: 0.9rem; }
+    .status { display: none; padding: 12px 14px; border-radius: 8px; margin: 0 0 14px; }
+    .status.error { display: block; color: var(--danger); background: #fee2e2; }
+    .status.success { display: block; color: var(--success); background: #dcfce7; }
+    .status.info { display: block; color: var(--warning); background: #fef3c7; }
+    .row { display: flex; gap: 10px; align-items: end; }
+    .row > * { flex: 1; }
+    .row button { flex: 0 0 auto; }
+    .camera { display: none; width: 100%; max-height: 380px; margin-top: 12px; border-radius: 10px; background: #111827; }
+    .guest-list, .search-results { display: grid; gap: 8px; margin-top: 12px; }
+    .guest, .result { border: 1px solid #e5e7eb; border-radius: 8px; padding: 12px; }
+    .guest { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+    .guest label { display: flex; align-items: center; gap: 10px; margin: 0; font-weight: 500; }
+    .guest input { width: 20px; height: 20px; margin: 0; }
+    .guest-status { color: var(--success); font-size: 0.86rem; font-weight: 600; }
+    .result { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+    .result p { margin: 3px 0; }
+    .result button { flex-shrink: 0; }
+    details { margin-top: 12px; }
+    details summary { cursor: pointer; font-weight: 650; color: var(--primary); }
+    #alumnos-sin-invitacion { columns: 2; padding-left: 22px; }
+    #alumnos-sin-invitacion li { margin: 4px 0; }
+    .section-note { margin: -5px 0 12px; color: var(--muted); font-size: 0.88rem; }
+    [hidden] { display: none !important; }
+
+    @media (max-width: 560px) {
+      body { padding: 10px; }
+      .card { padding: 16px; }
+      .header { align-items: flex-start; }
+      .header button { padding: 9px 10px; }
+      .row { align-items: stretch; flex-direction: column; }
+      .result { align-items: stretch; flex-direction: column; }
+      .result button { width: 100%; }
+      #alumnos-sin-invitacion { columns: 1; }
+    }
+  </style>
+</head>
+<body>
+<main class="container">
+  <section id="login-section" class="card" hidden>
+    <h1>Acreditación de ingreso</h1>
+    <p class="muted">Acceso para el personal del Colegio San Diego.</p>
+    <div id="login-error" class="status" role="alert"></div>
+    <form id="login-form">
+      <label for="usuario">Usuario</label>
+      <input id="usuario" name="usuario" autocomplete="username" required />
+      <label for="password">Contraseña</label>
+      <input id="password" name="password" type="password" autocomplete="current-password" required />
+      <button id="login-button" class="primary full" type="submit">Ingresar</button>
+    </form>
+  </section>
+
+  <section id="app-section" hidden>
+    <header class="card header">
+      <div>
+        <h1>Acreditación de ingreso</h1>
+        <p id="usuario-activo"></p>
+      </div>
+      <button id="logout-button" class="secondary" type="button">Cerrar sesión</button>
+    </header>
+
+    <div id="app-status" class="status" role="status"></div>
+
+    <section class="card">
+      <h2>Resumen de ingresos</h2>
+      <div class="stats">
+        <div class="stat"><strong id="stat-ingresaron">0</strong><span>Personas ingresadas</span></div>
+        <div class="stat"><strong id="stat-pendientes">0</strong><span>Invitados pendientes</span></div>
+        <div class="stat"><strong id="stat-sin-invitacion">0</strong><span>Alumnos sin invitación</span></div>
+        <div class="stat"><strong id="stat-manuales">0</strong><span>Ingresos manuales</span></div>
+        <div class="stat"><strong id="stat-sin-invitados">0</strong><span>Alumnos registrados sin invitados</span></div>
+      </div>
+      <p id="total-esperados" class="muted"></p>
+      <details>
+        <summary id="sin-invitacion-titulo">Ver alumnos sin invitación</summary>
+        <ul id="alumnos-sin-invitacion"></ul>
+      </details>
+      <button id="refresh-button" class="secondary full" type="button">Actualizar resumen</button>
+    </section>
+
+    <section class="card">
+      <h2>Escanear invitación grupal</h2>
+      <p class="section-note">El QR abre la lista del grupo. Marcá únicamente a quienes estén presentes; las acreditaciones previas quedan registradas.</p>
+      <button id="camera-button" class="primary" type="button">Abrir cámara para escanear</button>
+      <video id="camera-video" class="camera" playsinline muted></video>
+      <div class="row">
+        <div>
+          <label for="qr-token">Código QR manual</label>
+          <input id="qr-token" autocomplete="off" placeholder="Ingresá el código si no se puede usar la cámara" />
+        </div>
+        <button id="open-token-button" class="secondary" type="button">Buscar QR</button>
+      </div>
+      <div id="group-section" hidden>
+        <h3 id="group-title"></h3>
+        <p id="group-location" class="muted"></p>
+        <div id="group-guests" class="guest-list"></div>
+        <h3 id="manual-group-title" hidden>Ingresos manuales de este alumno/a</h3>
+        <div id="group-manual-guests" class="guest-list"></div>
+        <button id="checkin-group-button" class="primary full" type="button">Acreditar seleccionados</button>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>Buscar invitado/a por nombre</h2>
+      <p class="section-note">Usá esta opción si la persona no presenta el QR, pero figura en la invitación.</p>
+      <div class="row">
+        <div>
+          <label for="guest-search">Nombre o apellido</label>
+          <input id="guest-search" autocomplete="off" placeholder="Escribí al menos 2 letras" />
+        </div>
+        <button id="search-button" class="primary" type="button">Buscar</button>
+      </div>
+      <div id="search-results" class="search-results"></div>
+    </section>
+
+    <section class="card">
+      <h2>Agregar ingreso excepcional</h2>
+      <p class="section-note">Si la persona no figura en la invitación, seleccioná a qué alumno/a corresponde. El ingreso manual queda acreditado al guardarlo.</p>
+      <label for="manual-alumno">Alumno/a</label>
+      <select id="manual-alumno" required>
+        <option value="">Cargando alumnos...</option>
+      </select>
+      <label for="manual-nombre">Nombre de la persona</label>
+      <input id="manual-nombre" autocomplete="off" placeholder="Apellido y nombre" />
+      <button id="manual-add-button" class="primary full" type="button">Agregar y acreditar ingreso</button>
+    </section>
+  </section>
+</main>
+
+<script src="jsQR.js"></script>
+<script>
+  const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbxzvJDOgtPmwEpM4y90hnEncBAJWQ1lh9NT5QBleGfl4S_9MS3yOwdsFEeOic9TfBvN/exec";
+  const SESSION_KEY = "colacion_acreditacion_sesion";
+  const USER_KEY = "colacion_acreditacion_usuario";
+  let sesion = "";
+  let usuarioActivo = "";
+  let alumnos = [];
+  let grupoActual = null;
+  let camara = null;
+  let detectorQR = null;
+  let escaneando = false;
+  let canvasQR = null;
+  let contextoQR = null;
+  let ultimoFrameQR = 0;
+
+  document.getElementById("login-form").addEventListener("submit", iniciarSesion);
+  document.getElementById("logout-button").addEventListener("click", cerrarSesion);
+  document.getElementById("refresh-button").addEventListener("click", cargarResumen);
+  document.getElementById("camera-button").addEventListener("click", alternarCamara);
+  document.getElementById("open-token-button").addEventListener("click", () => abrirQR(document.getElementById("qr-token").value));
+  document.getElementById("checkin-group-button").addEventListener("click", acreditarSeleccionados);
+  document.getElementById("search-button").addEventListener("click", buscarPorNombre);
+  document.getElementById("manual-add-button").addEventListener("click", agregarManual);
+
+  window.addEventListener("DOMContentLoaded", restaurarSesion);
+  window.addEventListener("pagehide", detenerCamara);
+
+  async function restaurarSesion() {
+    sesion = sessionStorage.getItem(SESSION_KEY) || "";
+    if (!sesion) {
+      mostrarLogin();
+      return;
+    }
+    usuarioActivo = sessionStorage.getItem(USER_KEY) || "";
+    mostrarAplicacion();
+    try {
+      await cargarResumen();
+    } catch (error) {
+      sessionStorage.removeItem(SESSION_KEY);
+      sessionStorage.removeItem(USER_KEY);
+      sesion = "";
+      mostrarLogin();
+      mostrarErrorLogin(error.message);
+    }
+  }
+
+  async function iniciarSesion(event) {
+    event.preventDefault();
+    const button = document.getElementById("login-button");
+    button.disabled = true;
+    button.textContent = "Verificando...";
+    mostrarErrorLogin("");
+
+    try {
+      const versionResp = await fetch(SCRIPT_URL + "?accion=version");
+      const version = await versionResp.json();
+      if (!versionResp.ok || !version.ok || version.apiVersion !== 3) {
+        throw new Error("El servicio todavía no está actualizado. Actualizá el despliegue de Apps Script.");
+      }
+
+      const response = await fetch(SCRIPT_URL, {
+        method: "POST",
+        body: JSON.stringify({
+          accion: "login",
+          usuario: document.getElementById("usuario").value.trim(),
+          password: document.getElementById("password").value
+        })
+      });
+      const result = await response.json();
+      if (!result.ok) throw new Error(result.error || "No se pudo iniciar sesión.");
+
+      sesion = result.sesion;
+      usuarioActivo = result.usuario;
+      sessionStorage.setItem(SESSION_KEY, sesion);
+      sessionStorage.setItem(USER_KEY, usuarioActivo);
+      document.getElementById("password").value = "";
+      mostrarAplicacion();
+      await cargarResumen();
+    } catch (error) {
+      if (sesion) {
+        mostrarMensaje(error.message || "No se pudo cargar el resumen de acreditación.", "error");
+      } else {
+        mostrarErrorLogin(error.message || "No se pudo conectar con el servicio de acreditación.");
+      }
+    } finally {
+      button.disabled = false;
+      button.textContent = "Ingresar";
+    }
+  }
+
+  async function cerrarSesion() {
+    detenerCamara();
+    try {
+      await solicitarAPI("logout");
+    } catch (error) {
+      mostrarMensaje("La sesión local se cerró; no se pudo confirmar el cierre con el servidor.", "info");
+    }
+    sessionStorage.removeItem(SESSION_KEY);
+    sessionStorage.removeItem(USER_KEY);
+    sesion = "";
+    usuarioActivo = "";
+    mostrarLogin();
+  }
+
+  function mostrarLogin() {
+    detenerCamara();
+    document.getElementById("login-section").hidden = false;
+    document.getElementById("app-section").hidden = true;
+    document.getElementById("usuario").focus();
+  }
+
+  function mostrarAplicacion() {
+    document.getElementById("login-section").hidden = true;
+    document.getElementById("app-section").hidden = false;
+    document.getElementById("usuario-activo").textContent = usuarioActivo ? "Sesión iniciada: " + usuarioActivo : "Sesión de acreditación";
+  }
+
+  function mostrarErrorLogin(texto) {
+    const element = document.getElementById("login-error");
+    element.textContent = texto;
+    element.className = texto ? "status error" : "status";
+  }
+
+  function mostrarMensaje(texto, tipo) {
+    const element = document.getElementById("app-status");
+    element.textContent = texto;
+    element.className = texto ? "status " + tipo : "status";
+  }
+
+  async function solicitarAPI(accion, datos) {
+    const response = await fetch(SCRIPT_URL, {
+      method: "POST",
+      body: JSON.stringify({ ...(datos || {}), accion: accion, sesion: sesion })
+    });
+    const result = await response.json();
+    if (!result.ok) {
+      if (result.error && result.error.indexOf("sesión venció") !== -1) {
+        sessionStorage.removeItem(SESSION_KEY);
+        sessionStorage.removeItem(USER_KEY);
+        sesion = "";
+        mostrarLogin();
+        mostrarErrorLogin(result.error);
+      }
+      throw new Error(result.error || "No se pudo completar la operación.");
+    }
+    return result;
+  }
+
+  async function cargarResumen() {
+    const result = await solicitarAPI("resumen");
+    const resumen = result.resumen;
+    document.getElementById("stat-ingresaron").textContent = resumen.ingresaron;
+    document.getElementById("stat-pendientes").textContent = resumen.pendientes;
+    document.getElementById("stat-sin-invitacion").textContent = resumen.alumnosSinInvitacion;
+    document.getElementById("stat-manuales").textContent = resumen.ingresosManuales;
+    document.getElementById("stat-sin-invitados").textContent = resumen.alumnosRegistradosSinInvitados;
+    document.getElementById("total-esperados").textContent =
+      "Invitados registrados: " + resumen.esperados + " · Ingresos manuales: " + resumen.ingresosManuales;
+
+    alumnos = result.alumnos || [];
+    const lista = document.getElementById("alumnos-sin-invitacion");
+    lista.replaceChildren();
+    (result.alumnosSinInvitacion || []).forEach(nombre => {
+      const item = document.createElement("li");
+      item.textContent = nombre;
+      lista.appendChild(item);
+    });
+    document.getElementById("sin-invitacion-titulo").textContent =
+      "Ver alumnos sin invitación (" + resumen.alumnosSinInvitacion + ")";
+
+    const select = document.getElementById("manual-alumno");
+    select.replaceChildren(new Option("Seleccioná un alumno/a", ""));
+    alumnos.forEach(nombre => select.add(new Option(nombre, nombre)));
+    mostrarMensaje("", "");
+  }
+
+  async function abrirQR(valor) {
+    const token = String(valor || "").trim();
+    if (!token) {
+      mostrarMensaje("Escaneá un QR o ingresá su código.", "info");
+      return;
+    }
+
+    grupoActual = null;
+    document.getElementById("group-section").hidden = true;
+    try {
+      const result = await solicitarAPI("detalleQr", { token: token });
+      grupoActual = { token: token, ...result };
+      renderizarGrupo(result);
+      mostrarMensaje("Invitación grupal encontrada.", "success");
+    } catch (error) {
+      mostrarMensaje(error.message, "error");
+    }
+  }
+
+  function renderizarGrupo(grupo) {
+    document.getElementById("group-section").hidden = false;
+    document.getElementById("group-title").textContent = grupo.alumno;
+    document.getElementById("group-location").textContent = "Ubicación asignada: " + (grupo.ubicacion || "Sin ubicación");
+
+    const lista = document.getElementById("group-guests");
+    lista.replaceChildren();
+    grupo.invitados.forEach(invitado => {
+      const fila = document.createElement("div");
+      fila.className = "guest";
+      if (invitado.ingresado) {
+        const nombre = document.createElement("strong");
+        nombre.textContent = invitado.etiqueta + ": " + invitado.nombre;
+        const estado = document.createElement("span");
+        estado.className = "guest-status";
+        estado.textContent = "Ya ingresó" + (invitado.fechaIngreso ? " · " + invitado.fechaIngreso : "");
+        fila.append(nombre, estado);
+      } else {
+        const label = document.createElement("label");
+        const check = document.createElement("input");
+        check.type = "checkbox";
+        check.dataset.slot = invitado.slot;
+        const nombre = document.createElement("span");
+        nombre.textContent = invitado.etiqueta + ": " + invitado.nombre;
+        label.append(check, nombre);
+        fila.appendChild(label);
+      }
+      lista.appendChild(fila);
+    });
+
+    const manuales = grupo.ingresosManuales || [];
+    const manualTitle = document.getElementById("manual-group-title");
+    const manualList = document.getElementById("group-manual-guests");
+    manualTitle.hidden = manuales.length === 0;
+    manualList.replaceChildren();
+    manuales.forEach(invitado => {
+      const fila = document.createElement("div");
+      fila.className = "guest";
+      fila.textContent = invitado.nombre + " · Ingreso manual" + (invitado.fechaIngreso ? " · " + invitado.fechaIngreso : "");
+      manualList.appendChild(fila);
+    });
+
+    const canCheckIn = grupo.invitados.some(invitado => !invitado.ingresado);
+    document.getElementById("checkin-group-button").disabled = !canCheckIn;
+  }
+
+  async function acreditarSeleccionados() {
+    if (!grupoActual) return;
+    const slots = Array.from(document.querySelectorAll("#group-guests input:checked"))
+      .map(check => Number(check.dataset.slot));
+    if (slots.length === 0) {
+      mostrarMensaje("Marcá al menos una persona que esté presente.", "info");
+      return;
+    }
+
+    try {
+      const result = await solicitarAPI("acreditarGrupo", { token: grupoActual.token, slots: slots });
+      grupoActual = { token: grupoActual.token, ...result.grupo };
+      renderizarGrupo(result.grupo);
+      await cargarResumen();
+      mostrarMensaje("Ingreso registrado para " + result.nuevos + " persona(s).", "success");
+    } catch (error) {
+      mostrarMensaje(error.message, "error");
+    }
+  }
+
+  async function buscarPorNombre() {
+    const texto = document.getElementById("guest-search").value.trim();
+    if (texto.length < 2) {
+      mostrarMensaje("Ingresá al menos dos letras del nombre.", "info");
+      return;
+    }
+
+    try {
+      const result = await solicitarAPI("buscarInvitado", { texto: texto });
+      renderizarResultados(result.resultados || []);
+      mostrarMensaje(
+        result.resultados.length ? "Seleccioná la coincidencia correcta." : "No se encontraron invitados con ese nombre.",
+        "info"
+      );
+    } catch (error) {
+      mostrarMensaje(error.message, "error");
+    }
+  }
+
+  function renderizarResultados(resultados) {
+    const contenedor = document.getElementById("search-results");
+    contenedor.replaceChildren();
+    resultados.forEach(resultado => {
+      const fila = document.createElement("div");
+      fila.className = "result";
+      const info = document.createElement("div");
+      const nombre = document.createElement("strong");
+      nombre.textContent = resultado.nombre;
+      const alumno = document.createElement("p");
+      alumno.textContent = resultado.etiqueta + " · Alumno/a: " + resultado.alumno + " · " + resultado.ubicacion;
+      info.append(nombre, alumno);
+      const boton = document.createElement("button");
+      boton.type = "button";
+      boton.className = resultado.ingresado ? "secondary" : "primary";
+      boton.disabled = resultado.ingresado;
+      boton.textContent = resultado.ingresado
+        ? "Ya ingresó" + (resultado.fechaIngreso ? " · " + resultado.fechaIngreso : "")
+        : "Acreditar ingreso";
+      boton.addEventListener("click", () => acreditarPorNombre(resultado));
+      fila.append(info, boton);
+      contenedor.appendChild(fila);
+    });
+  }
+
+  async function acreditarPorNombre(resultado) {
+    try {
+      const result = await solicitarAPI("acreditarInvitado", {
+        alumno: resultado.alumno,
+        slot: resultado.slot
+      });
+      await buscarPorNombre();
+      await cargarResumen();
+      mostrarMensaje(result.yaIngresado ? "Esa persona ya estaba acreditada." : "Ingreso registrado para " + result.nombre + ".", "success");
+    } catch (error) {
+      mostrarMensaje(error.message, "error");
+    }
+  }
+
+  async function agregarManual() {
+    const alumno = document.getElementById("manual-alumno").value;
+    const nombre = document.getElementById("manual-nombre").value.trim();
+    try {
+      const result = await solicitarAPI("agregarManual", { alumno: alumno, nombre: nombre });
+      document.getElementById("manual-nombre").value = "";
+      await cargarResumen();
+      if (grupoActual && grupoActual.alumno === result.alumno) {
+        await abrirQR(grupoActual.token);
+      }
+      mostrarMensaje("Ingreso manual registrado para " + result.nombre + ".", "success");
+    } catch (error) {
+      mostrarMensaje(error.message, "error");
+    }
+  }
+
+  async function iniciarCamara() {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || typeof jsQR !== "function") {
+      mostrarMensaje("Este navegador no permite usar la cámara. Usá la búsqueda por nombre o ingresá el código manualmente.", "info");
+      return;
+    }
+
+    try {
+      detectorQR = "BarcodeDetector" in window ? new BarcodeDetector({ formats: ["qr_code"] }) : null;
+      canvasQR = document.createElement("canvas");
+      contextoQR = canvasQR.getContext("2d", { willReadFrequently: true });
+      camara = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: { ideal: "environment" }, width: { ideal: 640 }, height: { ideal: 480 } },
+        audio: false
+      });
+      const video = document.getElementById("camera-video");
+      video.srcObject = camara;
+      video.style.display = "block";
+      await video.play();
+      escaneando = true;
+      document.getElementById("camera-button").textContent = "Detener cámara";
+      requestAnimationFrame(leerFrameQR);
+    } catch (error) {
+      detenerCamara();
+      mostrarMensaje("No se pudo abrir la cámara. Revisá los permisos del navegador y volvé a intentar.", "error");
+    }
+  }
+
+  function alternarCamara() {
+    if (escaneando) {
+      detenerCamara();
+    } else {
+      iniciarCamara();
+    }
+  }
+
+  async function leerFrameQR() {
+    if (!escaneando) return;
+    const video = document.getElementById("camera-video");
+    try {
+      if (video.readyState >= 2 && Date.now() - ultimoFrameQR >= 200) {
+        ultimoFrameQR = Date.now();
+        let valor = "";
+        if (detectorQR) {
+          const codigos = await detectorQR.detect(video);
+          if (codigos.length) valor = codigos[0].rawValue;
+        } else {
+          canvasQR.width = video.videoWidth;
+          canvasQR.height = video.videoHeight;
+          contextoQR.drawImage(video, 0, 0, canvasQR.width, canvasQR.height);
+          const imagen = contextoQR.getImageData(0, 0, canvasQR.width, canvasQR.height);
+          const codigo = jsQR(imagen.data, imagen.width, imagen.height, { inversionAttempts: "dontInvert" });
+          if (codigo) valor = codigo.data;
+        }
+
+        if (valor) {
+          detenerCamara();
+          document.getElementById("qr-token").value = valor;
+          await abrirQR(valor);
+          return;
+        }
+      }
+    } catch (error) {
+      detenerCamara();
+      mostrarMensaje("No se pudo leer el QR. Probá con el código manual o la búsqueda por nombre.", "error");
+      return;
+    }
+    if (escaneando) requestAnimationFrame(leerFrameQR);
+  }
+
+  function detenerCamara() {
+    escaneando = false;
+    if (camara) {
+      camara.getTracks().forEach(track => track.stop());
+      camara = null;
+    }
+    const video = document.getElementById("camera-video");
+    if (video) {
+      video.pause();
+      video.srcObject = null;
+      video.style.display = "none";
+    }
+    const button = document.getElementById("camera-button");
+    if (button) {
+      button.textContent = "Abrir cámara para escanear";
+    }
+  }
+</script>
+</body>
+</html>
