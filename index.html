@@ -476,7 +476,7 @@
     <h2 id="pin-modal-title">Confirmar modificación</h2>
     <p id="pin-modal-texto">Ingresá el PIN de 4 dígitos para modificar tu invitación.</p>
     <label for="pin-modal-input">Código PIN</label>
-    <input id="pin-modal-input" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="one-time-code" />
+    <input id="pin-modal-input" type="text" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="one-time-code" />
     <div id="pin-modal-error" class="modal-error" role="alert"></div>
     <div class="modal-actions">
       <button type="submit" class="modal-primary">Continuar</button>
@@ -494,6 +494,8 @@
   let alumnoElegido = "";
   let modoActual = "registrar";
   let resolverPin = null;
+  let solicitudEdicionId = 0;
+  let consultaEdicionPendiente = false;
 
   fetch("alumnos.json")
     .then(res => res.json())
@@ -506,6 +508,9 @@
       cancelarPin();
     });
     const guardado = obtenerRegistroLocal();
+    if (guardado && guardado.email) {
+      document.getElementById("email").value = guardado.email;
+    }
     if (guardado && guardado.alumno) {
       document.getElementById("banner-local").style.display = "flex";
       document.getElementById("invitacion-modal").showModal();
@@ -526,6 +531,7 @@
     if (pin === null) return;
     document.getElementById("pin").value = pin;
     cambiarModo("editar");
+    if (alumnoElegido) await consultarRegistroEdicion(alumnoElegido);
   }
 
   function solicitarPin(mensaje) {
@@ -586,7 +592,7 @@
     contenedor.style.display = "block";
   }
 
-  function seleccionarAlumno(nombre) {
+  function seleccionarAlumno(nombre, consultarRegistro = true) {
     alumnoElegido = nombre;
     document.getElementById("buscador").value = "";
     document.getElementById("buscador").style.display = "none";
@@ -595,25 +601,89 @@
     document.getElementById("alumno-seleccionado-texto").textContent = "Alumno/a: " + nombre;
     document.getElementById("alumno-seleccionado-box").style.display = "flex";
 
-    const guardado = obtenerRegistroLocal();
-    if (modoActual === "editar" && guardado && guardado.alumno === nombre) {
-      document.getElementById("padre").value = guardado.padre || "";
-      document.getElementById("acompanante").value = guardado.acompanante || "";
-      document.getElementById("acomp3").value = guardado.acomp3 || "";
-      document.getElementById("acomp4").value = guardado.acomp4 || "";
-      document.getElementById("acomp5").value = guardado.acomp5 || "";
-      document.getElementById("email").value = guardado.email || "";
+    if (modoActual === "editar" && consultarRegistro) {
+      limpiarDatosInvitados();
+      consultarRegistroEdicion(nombre);
+    }
+  }
+
+  function limpiarDatosInvitados() {
+    ["padre", "acompanante", "acomp3", "acomp4", "acomp5", "email"].forEach(id => {
+      document.getElementById(id).value = "";
+    });
+  }
+
+  async function consultarRegistroEdicion(nombre) {
+    const solicitudId = ++solicitudEdicionId;
+    consultaEdicionPendiente = true;
+    limpiarDatosInvitados();
+    ocultarError();
+
+    const btn = document.getElementById("btn-enviar");
+    btn.disabled = true;
+    btn.textContent = "Consultando invitación...";
+
+    try {
+      const versionResp = await fetch(SCRIPT_URL + "?accion=version");
+      const version = await versionResp.json();
+      if (solicitudId !== solicitudEdicionId) return;
+      if (!versionResp.ok || !version.ok || version.apiVersion !== 2) {
+        mostrarError("El servicio de invitaciones está desactualizado. Actualizá el despliegue de Google Apps Script e intentá nuevamente.");
+        return;
+      }
+
+      const resp = await fetch(SCRIPT_URL, {
+        method: "POST",
+        body: JSON.stringify({
+          accion: "consultar",
+          alumno: nombre,
+          pin: document.getElementById("pin").value.trim()
+        })
+      });
+      const res = await resp.json();
+
+      if (solicitudId !== solicitudEdicionId) return;
+      if (!res.ok) {
+        mostrarError(res.error || "No se pudo consultar la invitación.");
+        return;
+      }
+
+      document.getElementById("padre").value = res.padre || "";
+      document.getElementById("acompanante").value = res.acompanante || "";
+      document.getElementById("acomp3").value = res.acomp3 || "";
+      document.getElementById("acomp4").value = res.acomp4 || "";
+      document.getElementById("acomp5").value = res.acomp5 || "";
+      document.getElementById("email").value = res.email || "";
+    } catch (err) {
+      if (solicitudId === solicitudEdicionId) {
+        mostrarError("No se pudo consultar la invitación. Verificá la conexión y que el despliegue de Google Apps Script esté actualizado.");
+      }
+    } finally {
+      if (solicitudId === solicitudEdicionId) {
+        consultaEdicionPendiente = false;
+        btn.disabled = false;
+        btn.textContent = (modoActual === "editar") ? "Guardar Cambios" : "Confirmar y Generar Invitación";
+      }
     }
   }
 
   function limpiarSeleccion() {
+    solicitudEdicionId++;
+    consultaEdicionPendiente = false;
+    const btn = document.getElementById("btn-enviar");
+    btn.disabled = false;
+    btn.textContent = (modoActual === "editar") ? "Guardar Cambios" : "Confirmar y Generar Invitación";
     alumnoElegido = "";
+    if (modoActual === "editar") limpiarDatosInvitados();
     document.getElementById("alumno-seleccionado-box").style.display = "none";
     document.getElementById("buscador").style.display = "block";
     document.getElementById("buscador").focus();
   }
 
   function cambiarModo(modo) {
+    solicitudEdicionId++;
+    consultaEdicionPendiente = false;
+    document.getElementById("btn-enviar").disabled = false;
     modoActual = modo;
     document.getElementById("tab-nuevo").classList.toggle("active", modo === "registrar");
     document.getElementById("tab-editar").classList.toggle("active", modo === "editar");
@@ -625,6 +695,11 @@
   async function enviarFormulario(e) {
     e.preventDefault();
     ocultarError();
+
+    if (consultaEdicionPendiente) {
+      mostrarError("Esperá a que termine la consulta de la invitación antes de guardar.");
+      return;
+    }
 
     if (!alumnoElegido) {
       mostrarError("Por favor buscá y seleccioná al alumno/a de la lista desplegable.");
@@ -669,7 +744,10 @@
           cambiarModo("editar");
           mostrarError("Este alumno/a ya tiene una invitación. Para este alumno tenés que modificar la existente.");
           const pin = await solicitarPin("Este alumno/a ya tiene una invitación. Ingresá el PIN para modificarla.");
-          if (pin !== null) document.getElementById("pin").value = pin;
+          if (pin !== null) {
+            document.getElementById("pin").value = pin;
+            await consultarRegistroEdicion(alumnoElegido);
+          }
         } else {
           mostrarError(res.error || "No se pudo guardar la invitación. Intentá nuevamente.");
         }
@@ -791,16 +869,11 @@
     document.getElementById("form-section").style.display = "block";
 
     if (guardado) {
-      seleccionarAlumno(guardado.alumno);
-      document.getElementById("padre").value = guardado.padre || "";
-      document.getElementById("acompanante").value = guardado.acompanante || "";
-      document.getElementById("acomp3").value = guardado.acomp3 || "";
-      document.getElementById("acomp4").value = guardado.acomp4 || "";
-      document.getElementById("acomp5").value = guardado.acomp5 || "";
-      document.getElementById("email").value = guardado.email || "";
+      seleccionarAlumno(guardado.alumno, false);
     }
     document.getElementById("pin").value = pin;
     cambiarModo("editar");
+    if (alumnoElegido) await consultarRegistroEdicion(alumnoElegido);
   }
 
   function obtenerRegistroLocal() {

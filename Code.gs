@@ -1,5 +1,13 @@
 const SHEET_UBICACIONES = "Ubicaciones";
 const SHEET_REGISTRADOS = "Registrados";
+const API_VERSION = 2;
+
+function doGet(e) {
+  if (e && e.parameter && e.parameter.accion === "version") {
+    return respuestaJSON({ ok: true, apiVersion: API_VERSION });
+  }
+  return respuestaJSON({ ok: false, error: "La acción solicitada no es válida." });
+}
 
 function doPost(e) {
   const lock = LockService.getScriptLock();
@@ -7,7 +15,7 @@ function doPost(e) {
 
   try {
     const data = JSON.parse(e.postData.contents);
-    const accion = data.accion; // "registrar" o "editar"
+    const accion = data.accion; // "registrar", "editar" o "consultar"
     const alumno = (data.alumno || "").trim();
     const padre = (data.padre || "").trim();             // Invitado 1
     const acompanante = (data.acompanante || "").trim(); // Acompañante 2
@@ -19,6 +27,9 @@ function doPost(e) {
 
     if (!alumno) {
       return respuestaJSON({ ok: false, error: "Por favor seleccioná un alumno/a." });
+    }
+    if (accion !== "registrar" && accion !== "editar" && accion !== "consultar") {
+      return respuestaJSON({ ok: false, error: "La acción solicitada no es válida." });
     }
 
     const ss = SpreadsheetApp.getActiveSpreadsheet();
@@ -53,6 +64,28 @@ function doPost(e) {
         pinGuardado = String(datosReg[i][9]).trim(); // Columna J (índice 9) es PIN
         break;
       }
+    }
+
+    if (accion === "consultar") {
+      if (filaExistente === -1) {
+        return respuestaJSON({ ok: false, error: "No se encontró una invitación para este alumno/a." });
+      }
+      if (pinIngresado !== pinGuardado) {
+        return respuestaJSON({ ok: false, error: "El código PIN ingresado es incorrecto." });
+      }
+
+      const fila = datosReg[filaExistente - 1];
+      return respuestaJSON({
+        ok: true,
+        alumno: String(fila[1]),
+        ubicacion: ubicacionAsignada,
+        padre: valorRegistrado(fila[3]),
+        acompanante: valorRegistrado(fila[4]),
+        acomp3: valorRegistrado(fila[5]),
+        acomp4: valorRegistrado(fila[6]),
+        acomp5: valorRegistrado(fila[7]),
+        email: valorRegistrado(fila[8])
+      });
     }
 
     if (filaExistente !== -1 && accion === "registrar") {
@@ -137,6 +170,11 @@ function doPost(e) {
   } finally {
     lock.releaseLock();
   }
+}
+
+function valorRegistrado(valor) {
+  const texto = String(valor || "").trim();
+  return texto === "No informado" ? "" : texto;
 }
 
 function normalizarNombre(str) {
