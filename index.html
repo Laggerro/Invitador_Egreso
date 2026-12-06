@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Acto de Colación - Colegio San Diego</title>
+  <title>Colegio San Diego - Invitación al Acto de Colación Egreso 2026</title>
   <style>
     :root {
       --primary: #1e3a8a;
@@ -19,17 +19,35 @@
     * { box-sizing: border-box; font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; }
     body { margin: 0; background: var(--bg); color: var(--text); padding: 16px; }
 
-    .container { max-width: 560px; margin: 0 auto; }
+    .container { max-width: 580px; margin: 0 auto; }
 
+    /* Cabecera con logo cuadrado del alto exacto de la sección */
     .header {
       background: var(--primary);
       color: white;
-      padding: 24px 20px;
       border-radius: 14px 14px 0 0;
-      text-align: center;
+      display: flex;
+      align-items: stretch;
+      overflow: hidden;
+      min-height: 92px;
     }
-    .header h1 { margin: 0; font-size: 1.4rem; letter-spacing: 0.5px; }
-    .header p { margin: 6px 0 0; font-size: 0.92rem; opacity: 0.9; }
+    .header-logo {
+      width: 92px;
+      height: 92px;
+      object-fit: cover;
+      flex-shrink: 0;
+      background: #ffffff;
+      display: block;
+    }
+    .header-text {
+      padding: 14px 18px;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      text-align: left;
+    }
+    .header-text h1 { margin: 0; font-size: 1.25rem; letter-spacing: 0.4px; }
+    .header-text p { margin: 4px 0 0; font-size: 0.92rem; opacity: 0.95; font-weight: 500; }
 
     .card {
       background: var(--card);
@@ -70,21 +88,34 @@
       color: var(--primary);
     }
 
-    .form-group { margin-bottom: 16px; position: relative; }
-    label { display: block; font-weight: 600; font-size: 0.9rem; margin-bottom: 6px; }
+    .form-group { margin-bottom: 15px; position: relative; }
+    label { display: block; font-weight: 600; font-size: 0.9rem; margin-bottom: 5px; }
     .hint { font-size: 0.8rem; color: var(--muted); margin-top: 4px; display: block; }
 
     input[type="text"], input[type="email"] {
       width: 100%;
-      padding: 12px;
+      padding: 11px 12px;
       border: 1px solid #d1d5db;
       border-radius: 8px;
-      font-size: 1rem;
+      font-size: 0.98rem;
       transition: border-color 0.2s;
     }
     input:focus { outline: none; border-color: var(--primary); }
 
-    /* Lista desplegable filtrada */
+    .extra-box {
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 10px;
+      padding: 14px;
+      margin-bottom: 16px;
+    }
+    .extra-box-title {
+      font-size: 0.88rem;
+      font-weight: 700;
+      color: #334155;
+      margin: 0 0 10px 0;
+    }
+
     .autocomplete-list {
       position: absolute;
       top: 100%;
@@ -135,7 +166,7 @@
       font-size: 1rem;
       font-weight: 600;
       cursor: pointer;
-      margin-top: 8px;
+      margin-top: 6px;
     }
     .btn-submit:disabled { opacity: 0.6; cursor: not-allowed; }
 
@@ -149,7 +180,7 @@
     .alert-error { background: #fee2e2; color: #991b1b; border: 1px solid #f87171; }
     .alert-warn { background: #fef3c7; color: #92400e; border: 1px solid #fbbf24; }
 
-    /* Tarjeta de Invitación Digital */
+    /* Invitación Digital */
     #invitacion-section { display: none; }
 
     .ticket {
@@ -166,7 +197,7 @@
       text-align: center;
     }
     .ticket-header h2 { margin: 0; font-size: 1.25rem; }
-    .ticket-header span { font-size: 0.85rem; opacity: 0.9; }
+    .ticket-header span { display: block; font-size: 0.95rem; font-weight: 600; opacity: 0.95; margin-top: 4px; }
 
     .ticket-body { padding: 20px; line-height: 1.55; }
     .alumno-box {
@@ -177,10 +208,21 @@
       border-radius: 4px;
     }
     .alumno-box .nombre { font-size: 1.15rem; font-weight: 700; color: var(--primary); }
+    .asistente-linea { font-size: 0.92rem; margin-top: 6px; color: #1f2937; }
+    .gradas-lista { margin-top: 8px; padding-top: 8px; border-top: 1px dashed #bfdbfe; font-size: 0.88rem; color: #334155; }
+    .gradas-lista div { margin-top: 4px; }
 
-    .datos-grid { width: 100%; border-collapse: collapse; margin: 14px 0; font-size: 0.92rem; }
-    .datos-grid td { padding: 7px 0; border-bottom: 1px solid #e5e7eb; }
+    .datos-grid { width: 100%; border-collapse: collapse; margin: 14px 0; font-size: 0.95rem; }
+    .datos-grid td { padding: 8px 0; border-bottom: 1px solid #e5e7eb; vertical-align: top; }
     .datos-grid td:last-child { text-align: right; font-weight: 600; }
+
+    /* Mismo tamaño destacado para ambas partes del lugar */
+    .lugar-destacado {
+      font-size: 1.05rem !important;
+      font-weight: 700 !important;
+      color: #111827;
+      line-height: 1.35;
+    }
 
     .ubicacion-box {
       background: #fef3c7;
@@ -192,6 +234,7 @@
     }
     .ubicacion-box small { display: block; text-transform: uppercase; color: #92400e; font-weight: 700; font-size: 0.78rem; }
     .ubicacion-box strong { display: block; font-size: 1.35rem; color: #78350f; margin-top: 4px; }
+    .ubicacion-gradas-nota { display: block; font-size: 0.85rem; color: #92400e; margin-top: 8px; font-weight: 600; }
 
     .nota-evento {
       background: #f9fafb;
@@ -247,18 +290,19 @@
 
 <div class="container">
   <div class="header">
-    <h1>COLEGIO SAN DIEGO</h1>
-    <p>Edificio del Nivel Primario • Preregistro Acto de Colación</p>
+    <img src="logo.png" alt="Logo Colegio San Diego" class="header-logo" onerror="this.style.display='none'" />
+    <div class="header-text">
+      <h1>COLEGIO SAN DIEGO</h1>
+      <p>Preregistro Acto de Colación Egreso Secundario 2026</p>
+    </div>
   </div>
 
   <div class="card">
-    <!-- Aviso automático si ya existe un registro en este dispositivo -->
     <div id="banner-local" class="banner-local">
       <span>Tenés una invitación guardada en este dispositivo.</span>
       <button type="button" onclick="cargarDesdeLocal()" style="background:#d97706;color:white;border:none;padding:6px 10px;border-radius:6px;cursor:pointer;font-weight:600;">Ver / Editar</button>
     </div>
 
-    <!-- FORMULARIO -->
     <div id="form-section">
       <div class="tabs">
         <button type="button" id="tab-nuevo" class="tab-btn active" onclick="cambiarModo('registrar')">Nuevo Registro</button>
@@ -267,7 +311,7 @@
 
       <form id="registroForm" onsubmit="enviarFormulario(event)">
         <div class="form-group">
-          <label for="buscador">Buscar alumno/a por Apellido *</label>
+          <label for="buscador">Buscar alumno/a por Apellido</label>
           <input type="text" id="buscador" autocomplete="off" placeholder="Escribí al menos 2 letras del apellido..." oninput="filtrarAlumnos()" />
           <span class="hint">Ingresá el apellido del alumno y seleccionalo de la lista desplegable.</span>
           <div id="lista-alumnos" class="autocomplete-list"></div>
@@ -279,19 +323,38 @@
         </div>
 
         <div class="form-group" id="grupo-pin" style="display:none;">
-          <label for="pin">Código PIN de modificación *</label>
+          <label for="pin">Código PIN de modificación</label>
           <input type="text" id="pin" maxlength="4" placeholder="Ingresá el código de 4 dígitos" />
           <span class="hint">Si te registraste desde este dispositivo, el código se completa automáticamente.</span>
         </div>
 
         <div class="form-group">
-          <label for="padre">Apellido y Nombre del Padre / Madre / Tutor *</label>
-          <input type="text" id="padre" required placeholder="Ej: Pérez, María Laura" />
+          <label for="padre">Invitado 1 (Apellido y Nombre)</label>
+          <input type="text" id="padre" placeholder="Ej: Pérez, María Laura" />
         </div>
 
         <div class="form-group">
-          <label for="acompanante">Apellido y Nombre del Acompañante (opcional)</label>
+          <label for="acompanante">Acompañante 2 (Apellido y Nombre)</label>
           <input type="text" id="acompanante" placeholder="Ej: Gómez, Carlos" />
+        </div>
+
+        <div class="extra-box">
+          <p class="extra-box-title">Acompañantes adicionales opcionales (ubicación: Gradas / público en general)</p>
+
+          <div class="form-group" style="margin-bottom:10px;">
+            <label for="acomp3">Acompañante 3 (opcional)</label>
+            <input type="text" id="acomp3" placeholder="Apellido y Nombre" />
+          </div>
+
+          <div class="form-group" style="margin-bottom:10px;">
+            <label for="acomp4">Acompañante 4 (opcional)</label>
+            <input type="text" id="acomp4" placeholder="Apellido y Nombre" />
+          </div>
+
+          <div class="form-group" style="margin-bottom:0;">
+            <label for="acomp5">Acompañante 5 (opcional)</label>
+            <input type="text" id="acomp5" placeholder="Apellido y Nombre" />
+          </div>
         </div>
 
         <div class="form-group">
@@ -299,27 +362,27 @@
           <input type="email" id="email" placeholder="ejemplo@correo.com" />
         </div>
 
-        <button type="submit" id="btn-enviar" class="btn-submit">Confirmar y Obtener Ubicación</button>
+        <button type="submit" id="btn-enviar" class="btn-submit">Confirmar y Generar Invitación</button>
         <div id="mensaje-error" class="alert alert-error"></div>
       </form>
     </div>
 
-    <!-- INVITACIÓN DIGITAL -->
     <div id="invitacion-section">
       <div id="aviso-mail" class="alert" style="margin-bottom:14px;"></div>
 
       <div class="ticket" id="ticket-visual">
         <div class="ticket-header">
-          <h2>COLEGIO SAN DIEGO</h2>
-          <span>Edificio del Nivel Primario</span>
+          <h2>Colegio San Diego</h2>
+          <span>Invitación al Acto de Colación Egreso 2026</span>
         </div>
         <div class="ticket-body">
-          <p style="margin-top:0;">Estimado/a <strong id="inv-padre"></strong>:</p>
-          <p>Ud. ha sido invitado al <strong>Acto de Colación</strong> del alumno/a:</p>
+          <p style="margin-top:0;">Ud. ha sido invitado al <strong>Acto de Colación</strong> del alumno/a:</p>
 
           <div class="alumno-box">
             <div class="nombre" id="inv-alumno"></div>
-            <div id="inv-acomp-linea" style="font-size:0.9rem; margin-top:4px; color:#374151;"></div>
+            <div id="inv-padre-linea" class="asistente-linea"></div>
+            <div id="inv-acomp-linea" class="asistente-linea"></div>
+            <div id="inv-gradas-linea" class="gradas-lista" style="display:none;"></div>
           </div>
 
           <table class="datos-grid">
@@ -333,13 +396,14 @@
             </tr>
             <tr>
               <td>📍 Lugar</td>
-              <td>Instalaciones del Colegio San Diego<br><small style="font-weight:400;color:#6b7280;">(Edificio del nivel primario)</small></td>
+              <td class="lugar-destacado">Instalaciones del Colegio San Diego (Edificio del nivel primario)</td>
             </tr>
           </table>
 
           <div class="ubicacion-box">
             <small>Ubicación Asignada</small>
             <strong id="inv-ubicacion"></strong>
+            <span id="inv-gradas-nota" class="ubicacion-gradas-nota" style="display:none;">Acompañantes adicionales: Gradas / público en general</span>
           </div>
 
           <div class="nota-evento">
@@ -364,20 +428,18 @@
 
 <script>
   // ⚠️ REEMPLAZAR CON LA URL DE TU IMPLEMENTACIÓN DE GOOGLE APPS SCRIPT
-  const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbxzvJDOgtPmwEpM4y90hnEncBAJWQ1lh9NT5QBleGfl4S_9MS3yOwdsFEeOic9TfBvN/exec";
+  const SCRIPT_URL = "PEGAR_AQUI_TU_URL_DE_APPS_SCRIPT";
   const STORAGE_KEY = "colacion_san_diego_2026";
 
   let listaAlumnos = [];
   let alumnoElegido = "";
-  let modoActual = "registrar"; // "registrar" | "editar"
+  let modoActual = "registrar";
 
-  // Cargar JSON local de alumnos al iniciar
   fetch("alumnos.json")
     .then(res => res.json())
     .then(data => { listaAlumnos = data; })
     .catch(() => mostrarError("No se pudo cargar el listado de alumnos. Recargá la página."));
 
-  // Verificar si ya existe registro guardado en localStorage
   window.addEventListener("DOMContentLoaded", () => {
     const guardado = obtenerRegistroLocal();
     if (guardado && guardado.alumno) {
@@ -390,7 +452,6 @@
     const contenedor = document.getElementById("lista-alumnos");
     contenedor.innerHTML = "";
 
-    // No mostrar nada hasta escribir al menos 2 letras
     if (texto.length < 2) {
       contenedor.style.display = "none";
       return;
@@ -421,12 +482,14 @@
     document.getElementById("alumno-seleccionado-texto").textContent = "Alumno/a: " + nombre;
     document.getElementById("alumno-seleccionado-box").style.display = "flex";
 
-    // Si estamos en modo editar y coincide con lo guardado en localStorage, autocompletar PIN y datos
     const guardado = obtenerRegistroLocal();
     if (modoActual === "editar" && guardado && guardado.alumno === nombre) {
       document.getElementById("pin").value = guardado.pin || "";
       document.getElementById("padre").value = guardado.padre || "";
       document.getElementById("acompanante").value = guardado.acompanante || "";
+      document.getElementById("acomp3").value = guardado.acomp3 || "";
+      document.getElementById("acomp4").value = guardado.acomp4 || "";
+      document.getElementById("acomp5").value = guardado.acomp5 || "";
       document.getElementById("email").value = guardado.email || "";
     }
   }
@@ -443,7 +506,7 @@
     document.getElementById("tab-nuevo").classList.toggle("active", modo === "registrar");
     document.getElementById("tab-editar").classList.toggle("active", modo === "editar");
     document.getElementById("grupo-pin").style.display = (modo === "editar") ? "block" : "none";
-    document.getElementById("btn-enviar").textContent = (modo === "editar") ? "Guardar Cambios" : "Confirmar y Obtener Ubicación";
+    document.getElementById("btn-enviar").textContent = (modo === "editar") ? "Guardar Cambios" : "Confirmar y Generar Invitación";
     ocultarError();
   }
 
@@ -452,7 +515,7 @@
     ocultarError();
 
     if (!alumnoElegido) {
-      mostrarError("Por favor buscá y seleccioná al alumno de la lista desplegable.");
+      mostrarError("Por favor buscá y seleccioná al alumno/a de la lista desplegable.");
       return;
     }
 
@@ -461,6 +524,9 @@
       alumno: alumnoElegido,
       padre: document.getElementById("padre").value.trim(),
       acompanante: document.getElementById("acompanante").value.trim(),
+      acomp3: document.getElementById("acomp3").value.trim(),
+      acomp4: document.getElementById("acomp4").value.trim(),
+      acomp5: document.getElementById("acomp5").value.trim(),
       email: document.getElementById("email").value.trim(),
       pin: document.getElementById("pin").value.trim()
     };
@@ -485,11 +551,13 @@
         return;
       }
 
-      // Guardar en localStorage para futuras ediciones sin recordar PIN
       localStorage.setItem(STORAGE_KEY, JSON.stringify({
         alumno: res.alumno,
         padre: res.padre,
         acompanante: res.acompanante,
+        acomp3: res.acomp3,
+        acomp4: res.acomp4,
+        acomp5: res.acomp5,
         email: res.email,
         ubicacion: res.ubicacion,
         pin: res.pin
@@ -501,7 +569,7 @@
       mostrarError("Error de conexión con el servidor. Verificá tu internet e intentá nuevamente.");
     } finally {
       btn.disabled = false;
-      btn.textContent = (modoActual === "editar") ? "Guardar Cambios" : "Confirmar y Obtener Ubicación";
+      btn.textContent = (modoActual === "editar") ? "Guardar Cambios" : "Confirmar y Generar Invitación";
     }
   }
 
@@ -510,13 +578,41 @@
     document.getElementById("banner-local").style.display = "none";
     document.getElementById("invitacion-section").style.display = "block";
 
-    document.getElementById("inv-padre").textContent = datos.padre;
     document.getElementById("inv-alumno").textContent = datos.alumno;
-    document.getElementById("inv-acomp-linea").textContent = datos.acompanante ? ("Acompañante: " + datos.acompanante) : "";
     document.getElementById("inv-ubicacion").textContent = datos.ubicacion;
     document.getElementById("inv-pin").textContent = datos.pin;
 
-    // Estado del envío de correo
+    const lineaPadre = document.getElementById("inv-padre-linea");
+    if (datos.padre) {
+      lineaPadre.style.display = "block";
+      lineaPadre.innerHTML = `<strong>Invitado 1:</strong> ${datos.padre}`;
+    } else {
+      lineaPadre.style.display = "none";
+    }
+
+    const lineaAcomp = document.getElementById("inv-acomp-linea");
+    if (datos.acompanante) {
+      lineaAcomp.style.display = "block";
+      lineaAcomp.innerHTML = `<strong>Acompañante 2:</strong> ${datos.acompanante}`;
+    } else {
+      lineaAcomp.style.display = "none";
+    }
+
+    const extras = [datos.acomp3, datos.acomp4, datos.acomp5].filter(Boolean);
+    const boxGradas = document.getElementById("inv-gradas-linea");
+    const notaGradas = document.getElementById("inv-gradas-nota");
+
+    if (extras.length > 0) {
+      boxGradas.style.display = "block";
+      boxGradas.innerHTML = extras.map((nom, idx) =>
+        `<div><strong>Acompañante ${idx + 3}:</strong> ${nom} — <em>Gradas / público en general</em></div>`
+      ).join("");
+      notaGradas.style.display = "block";
+    } else {
+      boxGradas.style.display = "none";
+      notaGradas.style.display = "none";
+    }
+
     const avisoMail = document.getElementById("aviso-mail");
     if (datos.email) {
       avisoMail.style.display = "block";
@@ -533,15 +629,18 @@
       avisoMail.style.display = "none";
     }
 
-    // Armar enlace directo de WhatsApp
-    const textoWA =
-      `*INVITACIÓN ACTO DE COLACIÓN*\n` +
-      `*Colegio San Diego* (Edificio del nivel primario)\n\n` +
-      `Ud. ha sido invitado al Acto de Colación del alumno/a: *${datos.alumno}*\n` +
-      `• *Invitado/a:* ${datos.padre}\n` +
-      (datos.acompanante ? `• *Acompañante:* ${datos.acompanante}\n` : ``) +
+    let textoWA =
+      `*Colegio San Diego — Invitación al Acto de Colación Egreso 2026*\n\n` +
+      `Ud. ha sido invitado al Acto de Colación del alumno/a: *${datos.alumno}*\n`;
+    if (datos.padre) textoWA += `• *Invitado 1:* ${datos.padre}\n`;
+    if (datos.acompanante) textoWA += `• *Acompañante 2:* ${datos.acompanante}\n`;
+    extras.forEach((nom, idx) => {
+      textoWA += `• *Acompañante ${idx + 3}:* ${nom} _(Gradas / público en general)_\n`;
+    });
+    textoWA +=
       `• *Fecha:* 10 de Diciembre\n` +
       `• *Horario:* 17:00 Hrs\n` +
+      `• *Lugar:* Instalaciones del Colegio San Diego (Edificio del nivel primario)\n` +
       `• *Ubicación asignada:* *${datos.ubicacion}*\n\n` +
       `_Se recomienda ser puntual y asistir con vestimenta adecuada a la ocasión._`;
 
@@ -554,7 +653,7 @@
     mostrarInvitacion({
       ...guardado,
       mailEnviado: false,
-      email: "" // evita mostrar cartel de mail recién enviado al reabrir
+      email: ""
     });
   }
 
@@ -569,6 +668,9 @@
       document.getElementById("pin").value = guardado.pin || "";
       document.getElementById("padre").value = guardado.padre || "";
       document.getElementById("acompanante").value = guardado.acompanante || "";
+      document.getElementById("acomp3").value = guardado.acomp3 || "";
+      document.getElementById("acomp4").value = guardado.acomp4 || "";
+      document.getElementById("acomp5").value = guardado.acomp5 || "";
       document.getElementById("email").value = guardado.email || "";
     }
   }
