@@ -329,7 +329,7 @@
     <img src="logo.png" alt="Logo Colegio San Diego" class="header-logo" onerror="this.style.display='none'" />
     <div class="header-text">
       <h1>COLEGIO SAN DIEGO</h1>
-      <p>Preregistro Acto de Colación Egreso Secundario 2026</p>
+      <p>Preregistro Acto de Colación Secundario 2026</p>
     </div>
   </div>
 
@@ -788,7 +788,7 @@
     const lineaPadre = document.getElementById("inv-padre-linea");
     if (datos.padre) {
       lineaPadre.style.display = "block";
-      lineaPadre.innerHTML = `<strong>Invitado 1:</strong> ${datos.padre}`;
+      lineaPadre.innerHTML = `<strong>Acompañante 1:</strong> ${datos.padre}`;
     } else {
       lineaPadre.style.display = "none";
     }
@@ -835,17 +835,17 @@
     let textoWA =
       `*Colegio San Diego — Invitación al Acto de Colación Egreso 2026*\n\n` +
       `Ud. ha sido invitado al Acto de Colación del alumno/a: *${datos.alumno}*\n`;
-    if (datos.padre) textoWA += `• *Invitado 1:* ${datos.padre}\n`;
+    if (datos.padre) textoWA += `• *Acompañante 1:* ${datos.padre}\n`;
     if (datos.acompanante) textoWA += `• *Acompañante 2:* ${datos.acompanante}\n`;
     extras.forEach((nom, idx) => {
       textoWA += `• *Acompañante ${idx + 3}:* ${nom} _(Gradas / público en general)_\n`;
     });
     textoWA +=
       `• *Fecha:* 10 de Diciembre\n` +
-      `• *Horario:* 17:00 Hrs\n` +
+      `• *Horario:* Acreditación 19:45 Inicio: 20:00 Hrs\n` +
       `• *Lugar:* Instalaciones del Colegio San Diego (Edificio del nivel primario)\n` +
       `• *Ubicación asignada:* *${datos.ubicacion}*\n\n` +
-      `_Se recomienda ser puntual y asistir con vestimenta adecuada a la ocasión._`;
+      `_Se recomienda ser puntual y asistir con vestimenta formal._`;
 
     document.getElementById("btn-whatsapp").href = "https://wa.me/?text=" + encodeURIComponent(textoWA);
   }
