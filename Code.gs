@@ -1,7 +1,7 @@
 const SHEET_UBICACIONES = "Ubicaciones";
 const SHEET_REGISTRADOS = "Registrados";
 const SHEET_ACREDITACIONES = "Acreditaciones";
-const API_VERSION = 3;
+const API_VERSION = 4;
 const QR_TOKEN_COLUMN = 12;
 const CHECKIN_START_COLUMN = 13;
 const ATTENDEE_COLUMNS = [3, 4, 5, 6, 7];
@@ -221,7 +221,7 @@ function procesarInvitacion(data) {
 }
 
 function esAccionAcreditacion(accion) {
-  return ["resumen", "detalleQr", "buscarInvitado", "acreditarGrupo", "acreditarInvitado", "agregarManual"]
+  return ["resumen", "detalleQr", "buscarInvitado", "buscarAlumno", "acreditarGrupo", "acreditarInvitado", "agregarManual"]
     .indexOf(accion) !== -1;
 }
 
@@ -308,6 +308,8 @@ function procesarAccionAcreditacion(data, usuario) {
       return respuestaJSON(obtenerGrupoPorQR(ss, hojaReg, data.token));
     case "buscarInvitado":
       return respuestaJSON(buscarInvitados(ss, hojaReg, data.texto));
+    case "buscarAlumno":
+      return respuestaJSON(buscarAlumnosAcreditacion(ss, hojaReg, hojaUbi, data.texto));
     case "acreditarGrupo":
       return respuestaJSON(acreditarGrupo(ss, hojaReg, data.token, data.slots));
     case "acreditarInvitado":
@@ -327,6 +329,7 @@ function obtenerResumenAcreditacion(ss, hojaReg, hojaUbi) {
   let totalEsperados = 0;
   let invitadosIngresados = 0;
   let alumnosRegistradosSinInvitados = 0;
+  const alumnosSinInvitadosAcreditados = [];
 
   for (let i = 1; i < registros.length; i++) {
     const fila = registros[i];
@@ -338,9 +341,14 @@ function obtenerResumenAcreditacion(ss, hojaReg, hojaUbi) {
     const invitados = nombres.filter(Boolean);
     if (invitados.length === 0) alumnosRegistradosSinInvitados++;
     totalEsperados += invitados.length;
+    let acreditados = 0;
     nombres.forEach((nombre, indice) => {
-      if (nombre && fila[CHECKIN_START_COLUMN - 1 + indice]) invitadosIngresados++;
+      if (nombre && fila[CHECKIN_START_COLUMN - 1 + indice]) {
+        invitadosIngresados++;
+        acreditados++;
+      }
     });
+    if (invitados.length > 0 && acreditados === 0) alumnosSinInvitadosAcreditados.push(alumno);
   }
 
   for (let i = 1; i < ubicaciones.length; i++) {
@@ -364,9 +372,11 @@ function obtenerResumenAcreditacion(ss, hojaReg, hojaUbi) {
       pendientes: totalEsperados - invitadosIngresados,
       ingresosManuales: ingresosManuales,
       alumnosSinInvitacion: alumnosSinInvitacion.length,
-      alumnosRegistradosSinInvitados: alumnosRegistradosSinInvitados
+      alumnosRegistradosSinInvitados: alumnosRegistradosSinInvitados,
+      alumnosSinInvitadosAcreditados: alumnosSinInvitadosAcreditados.length
     },
     alumnosSinInvitacion: alumnosSinInvitacion,
+    alumnosSinInvitadosAcreditados: alumnosSinInvitadosAcreditados,
     alumnos: alumnosPadron
   };
 }
@@ -433,6 +443,63 @@ function buscarInvitados(ss, hojaReg, texto) {
   }
 
   return { ok: true, resultados: coincidencias.slice(0, 100) };
+}
+
+function buscarAlumnosAcreditacion(ss, hojaReg, hojaUbi, texto) {
+  const consulta = normalizarBusqueda(texto);
+  if (consulta.length < 2) return { ok: false, error: "Ingresá al menos dos letras del nombre del alumno/a." };
+
+  const registros = hojaReg.getDataRange().getValues();
+  const registrosPorAlumno = {};
+  for (let i = 1; i < registros.length; i++) {
+    const alumno = String(registros[i][1] || "").trim();
+    if (alumno) registrosPorAlumno[normalizarNombre(alumno)] = registros[i];
+  }
+
+  const manualesPorAlumno = {};
+  const hojaManuales = obtenerHojaAcreditaciones(ss, false);
+  if (hojaManuales) {
+    const manuales = hojaManuales.getDataRange().getValues();
+    for (let i = 1; i < manuales.length; i++) {
+      const alumnoNorm = normalizarNombre(manuales[i][1]);
+      if (!alumnoNorm) continue;
+      if (!manualesPorAlumno[alumnoNorm]) manualesPorAlumno[alumnoNorm] = [];
+      manualesPorAlumno[alumnoNorm].push({
+        nombre: String(manuales[i][2] || ""),
+        fechaIngreso: formatearFechaIngreso(manuales[i][0])
+      });
+    }
+  }
+
+  const alumnos = hojaUbi.getDataRange().getValues();
+  const vistos = {};
+  const resultados = [];
+  for (let i = 1; i < alumnos.length; i++) {
+    const alumno = String(alumnos[i][1] || "").trim();
+    const alumnoNorm = normalizarNombre(alumno);
+    if (!alumno || vistos[alumnoNorm] || normalizarBusqueda(alumno).indexOf(consulta) === -1) continue;
+    vistos[alumnoNorm] = true;
+
+    const registro = registrosPorAlumno[alumnoNorm];
+    const invitados = registro
+      ? ATTENDEE_COLUMNS.map((columna, slot) => ({
+          nombre: valorRegistrado(registro[columna]),
+          etiqueta: etiquetaInvitado(slot),
+          ingresado: Boolean(registro[CHECKIN_START_COLUMN - 1 + slot]),
+          fechaIngreso: formatearFechaIngreso(registro[CHECKIN_START_COLUMN - 1 + slot])
+        })).filter(invitado => invitado.nombre)
+      : [];
+
+    resultados.push({
+      alumno: alumno,
+      ubicacion: registro ? String(registro[2] || "") : String(alumnos[i][2] || ""),
+      invitacionRegistrada: Boolean(registro),
+      invitados: invitados,
+      ingresosManuales: manualesPorAlumno[alumnoNorm] || []
+    });
+  }
+
+  return { ok: true, resultados: resultados.slice(0, 100), limiteAlcanzado: resultados.length > 100 };
 }
 
 function acreditarGrupo(ss, hojaReg, token, slots) {

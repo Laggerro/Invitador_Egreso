@@ -654,7 +654,7 @@
       const versionResp = await fetch(SCRIPT_URL + "?accion=version");
       const version = await versionResp.json();
       if (solicitudId !== solicitudEdicionId) return;
-      if (!versionResp.ok || !version.ok || version.apiVersion !== 3) {
+      if (!versionResp.ok || !version.ok || version.apiVersion !== 4) {
         mostrarError("El servicio de invitaciones está desactualizado. Actualizá el despliegue de Google Apps Script e intentá nuevamente.");
         return;
       }
@@ -905,7 +905,7 @@
       try {
         const versionResp = await fetch(SCRIPT_URL + "?accion=version");
         const version = await versionResp.json();
-        if (!versionResp.ok || !version.ok || version.apiVersion !== 3) {
+        if (!versionResp.ok || !version.ok || version.apiVersion !== 4) {
           throw new Error("El servicio todavía no está actualizado para generar el QR.");
         }
 

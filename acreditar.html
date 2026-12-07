@@ -70,10 +70,19 @@
     .result { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
     .result p { margin: 3px 0; }
     .result button { flex-shrink: 0; }
+    .student-results { display: grid; gap: 10px; margin-top: 12px; }
+    .student-result { border: 1px solid #e5e7eb; border-radius: 8px; padding: 14px; }
+    .student-result h3 { margin: 0; color: var(--primary); }
+    .student-result p { margin: 5px 0; }
+    .student-guests { margin: 10px 0 0; padding-left: 20px; }
+    .student-guests li { margin: 5px 0; }
+    .student-guest-status { color: var(--success); font-weight: 600; }
     details { margin-top: 12px; }
     details summary { cursor: pointer; font-weight: 650; color: var(--primary); }
     #alumnos-sin-invitacion { columns: 2; padding-left: 22px; }
     #alumnos-sin-invitacion li { margin: 4px 0; }
+    #alumnos-sin-acreditar { columns: 2; padding-left: 22px; }
+    #alumnos-sin-acreditar li { margin: 4px 0; }
     .section-note { margin: -5px 0 12px; color: var(--muted); font-size: 0.88rem; }
     [hidden] { display: none !important; }
 
@@ -86,6 +95,7 @@
       .result { align-items: stretch; flex-direction: column; }
       .result button { width: 100%; }
       #alumnos-sin-invitacion { columns: 1; }
+      #alumnos-sin-acreditar { columns: 1; }
     }
   </style>
 </head>
@@ -123,13 +133,31 @@
         <div class="stat"><strong id="stat-sin-invitacion">0</strong><span>Alumnos sin invitación</span></div>
         <div class="stat"><strong id="stat-manuales">0</strong><span>Ingresos manuales</span></div>
         <div class="stat"><strong id="stat-sin-invitados">0</strong><span>Alumnos registrados sin invitados</span></div>
+        <div class="stat"><strong id="stat-sin-acreditar">0</strong><span>Alumnos sin invitados acreditados</span></div>
       </div>
       <p id="total-esperados" class="muted"></p>
       <details>
         <summary id="sin-invitacion-titulo">Ver alumnos sin invitación</summary>
         <ul id="alumnos-sin-invitacion"></ul>
       </details>
+      <details>
+        <summary id="sin-acreditar-titulo">Ver alumnos sin invitados acreditados</summary>
+        <ul id="alumnos-sin-acreditar"></ul>
+      </details>
       <button id="refresh-button" class="secondary full" type="button">Actualizar resumen</button>
+    </section>
+
+    <section class="card">
+      <h2>Buscar alumno/a</h2>
+      <p class="section-note">Buscá por nombre o apellido para ver sus invitados y quiénes ya ingresaron.</p>
+      <div class="row">
+        <div>
+          <label for="student-search">Nombre o apellido del alumno/a</label>
+          <input id="student-search" autocomplete="off" placeholder="Escribí al menos 2 letras" />
+        </div>
+        <button id="student-search-button" class="primary" type="button">Buscar alumno/a</button>
+      </div>
+      <div id="student-search-results" class="student-results" aria-live="polite"></div>
     </section>
 
     <section class="card">
@@ -204,6 +232,13 @@
   document.getElementById("open-token-button").addEventListener("click", () => abrirQR(document.getElementById("qr-token").value));
   document.getElementById("checkin-group-button").addEventListener("click", acreditarSeleccionados);
   document.getElementById("search-button").addEventListener("click", buscarPorNombre);
+  document.getElementById("student-search-button").addEventListener("click", buscarAlumno);
+  document.getElementById("student-search").addEventListener("keydown", event => {
+    if (event.key === "Enter") {
+      event.preventDefault();
+      buscarAlumno();
+    }
+  });
   document.getElementById("manual-add-button").addEventListener("click", agregarManual);
 
   window.addEventListener("DOMContentLoaded", restaurarSesion);
@@ -238,7 +273,7 @@
     try {
       const versionResp = await fetch(SCRIPT_URL + "?accion=version");
       const version = await versionResp.json();
-      if (!versionResp.ok || !version.ok || version.apiVersion !== 3) {
+      if (!versionResp.ok || !version.ok || version.apiVersion !== 4) {
         throw new Error("El servicio todavía no está actualizado. Actualizá el despliegue de Apps Script.");
       }
 
@@ -338,6 +373,7 @@
     document.getElementById("stat-sin-invitacion").textContent = resumen.alumnosSinInvitacion;
     document.getElementById("stat-manuales").textContent = resumen.ingresosManuales;
     document.getElementById("stat-sin-invitados").textContent = resumen.alumnosRegistradosSinInvitados;
+    document.getElementById("stat-sin-acreditar").textContent = resumen.alumnosSinInvitadosAcreditados;
     document.getElementById("total-esperados").textContent =
       "Invitados registrados: " + resumen.esperados + " · Ingresos manuales: " + resumen.ingresosManuales;
 
@@ -351,6 +387,16 @@
     });
     document.getElementById("sin-invitacion-titulo").textContent =
       "Ver alumnos sin invitación (" + resumen.alumnosSinInvitacion + ")";
+
+    const listaSinAcreditar = document.getElementById("alumnos-sin-acreditar");
+    listaSinAcreditar.replaceChildren();
+    (result.alumnosSinInvitadosAcreditados || []).forEach(nombre => {
+      const item = document.createElement("li");
+      item.textContent = nombre;
+      listaSinAcreditar.appendChild(item);
+    });
+    document.getElementById("sin-acreditar-titulo").textContent =
+      "Ver alumnos sin invitados acreditados (" + resumen.alumnosSinInvitadosAcreditados + ")";
 
     const select = document.getElementById("manual-alumno");
     select.replaceChildren(new Option("Seleccioná un alumno/a", ""));
@@ -460,6 +506,78 @@
     } catch (error) {
       mostrarMensaje(error.message, "error");
     }
+  }
+
+  async function buscarAlumno() {
+    const texto = document.getElementById("student-search").value.trim();
+    if (texto.length < 2) {
+      mostrarMensaje("Ingresá al menos dos letras del nombre del alumno/a.", "info");
+      return;
+    }
+
+    try {
+      const result = await solicitarAPI("buscarAlumno", { texto: texto });
+      renderizarAlumnos(result.resultados || []);
+      mostrarMensaje(
+        result.resultados.length
+          ? (result.limiteAlcanzado ? "Se muestran los primeros 100 resultados; precisá la búsqueda." : "Resultados de búsqueda.")
+          : "No se encontraron alumnos con ese nombre.",
+        "info"
+      );
+    } catch (error) {
+      mostrarMensaje(error.message, "error");
+    }
+  }
+
+  function renderizarAlumnos(resultados) {
+    const contenedor = document.getElementById("student-search-results");
+    contenedor.replaceChildren();
+    resultados.forEach(resultado => {
+      const tarjeta = document.createElement("article");
+      tarjeta.className = "student-result";
+      const titulo = document.createElement("h3");
+      titulo.textContent = resultado.alumno;
+      tarjeta.appendChild(titulo);
+
+      const ubicacion = document.createElement("p");
+      ubicacion.className = "muted";
+      ubicacion.textContent = "Ubicación: " + (resultado.ubicacion || "Sin ubicación");
+      tarjeta.appendChild(ubicacion);
+
+      if (!resultado.invitacionRegistrada) {
+        const estado = document.createElement("p");
+        estado.textContent = "No tiene una invitación registrada.";
+        tarjeta.appendChild(estado);
+      } else if (resultado.invitados.length === 0) {
+        const estado = document.createElement("p");
+        estado.textContent = "No tiene invitados registrados.";
+        tarjeta.appendChild(estado);
+      } else {
+        const lista = document.createElement("ul");
+        lista.className = "student-guests";
+        resultado.invitados.forEach(invitado => {
+          const item = document.createElement("li");
+          item.append(document.createTextNode(invitado.etiqueta + ": " + invitado.nombre + " · "));
+          const estado = document.createElement("span");
+          estado.className = invitado.ingresado ? "student-guest-status" : "muted";
+          estado.textContent = invitado.ingresado
+            ? "Acreditado" + (invitado.fechaIngreso ? " · " + invitado.fechaIngreso : "")
+            : "Pendiente de acreditar";
+          item.appendChild(estado);
+          lista.appendChild(item);
+        });
+        tarjeta.appendChild(lista);
+      }
+
+      (resultado.ingresosManuales || []).forEach(invitado => {
+        const manual = document.createElement("p");
+        manual.className = "student-guest-status";
+        manual.textContent = invitado.nombre + " · Acreditado (manual)" +
+          (invitado.fechaIngreso ? " · " + invitado.fechaIngreso : "");
+        tarjeta.appendChild(manual);
+      });
+      contenedor.appendChild(tarjeta);
+    });
   }
 
   function renderizarResultados(resultados) {
