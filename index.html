@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Colegio San Diego - Invitación al Acto de Colación Egreso 2026</title>
-  <link rel="icon" type="image/png" href="logo.png" />
+  <link rel="icon" type="image/png" href="logo.png?v=2" />
   <style>
     :root {
       --primary: #1e3a8a;
@@ -343,7 +343,7 @@
 
 <div class="container">
   <div class="header">
-    <img src="logo.png" alt="Logo Colegio San Diego" class="header-logo" onerror="this.style.display='none'" />
+    <img src="logo.png?v=2" alt="Logo Colegio San Diego" class="header-logo" onerror="this.style.display='none'" />
     <div class="header-text">
       <h1>COLEGIO SAN DIEGO</h1>
       <p>Preregistro Acto de Colación Secundario 2026</p>
@@ -445,7 +445,7 @@
             </tr>
             <tr>
               <td>🕔 Horario</td>
-              <td>17:00 Hrs</td>
+              <td>Acreditación: 19:45 - Inicio: 20:00 Hrs</td>
             </tr>
             <tr>
               <td>📍 Lugar</td>
@@ -484,7 +484,7 @@
     </div>
   </div>
   <p class="staff-access">
-    <a href="acreditar.html">Acceso de personal</a>
+    <a href="acreditar.html?v=2">Acceso de personal</a>
   </p>
 </div>
 
@@ -511,7 +511,7 @@
   </form>
 </dialog>
 
-<script src="qrcode-generator.js"></script>
+<script src="qrcode-generator.js?v=2"></script>
 <script>
   // ⚠️ REEMPLAZAR CON LA URL DE TU IMPLEMENTACIÓN DE GOOGLE APPS SCRIPT
   const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbxzvJDOgtPmwEpM4y90hnEncBAJWQ1lh9NT5QBleGfl4S_9MS3yOwdsFEeOic9TfBvN/exec";
@@ -524,7 +524,7 @@
   let solicitudEdicionId = 0;
   let consultaEdicionPendiente = false;
 
-  fetch("alumnos.json")
+  fetch("alumnos.json?v=2")
     .then(res => res.json())
     .then(data => { listaAlumnos = data; })
     .catch(() => mostrarError("No se pudo cargar el listado de alumnos. Recargá la página."));
@@ -871,7 +871,7 @@
     });
     textoWA +=
       `• *Fecha:* 10 de Diciembre\n` +
-      `• *Horario:* Acreditación 19:45 Inicio: 20:00 Hrs\n` +
+      `• *Horario:* Acreditación 19:45 - Inicio: 20:00 Hrs\n` +
       `• *Lugar:* Instalaciones del Colegio San Diego (Edificio del nivel primario)\n` +
       `• *Ubicación asignada:* *${datos.ubicacion}*\n\n` +
       `_Se recomienda ser puntual y asistir con vestimenta formal._`;

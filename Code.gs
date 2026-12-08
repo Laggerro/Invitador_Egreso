@@ -685,7 +685,7 @@ function enviarInvitacionMail(destinatario, alumno, padre, acompanante, invitado
           </tr>
           <tr>
             <td style="padding: 8px 0; border-bottom: 1px solid #e5e7eb;"><strong>🕔 Horario:</strong></td>
-            <td style="padding: 8px 0; border-bottom: 1px solid #e5e7eb; text-align: right;">17:00 Hrs</td>
+            <td style="padding: 8px 0; border-bottom: 1px solid #e5e7eb; text-align: right;">Acreditación 19:45 - Inicio: 20:00 Hrs</td>
           </tr>
           <tr>
             <td style="padding: 8px 0; border-bottom: 1px solid #e5e7eb;"><strong>📍 Lugar:</strong></td>
