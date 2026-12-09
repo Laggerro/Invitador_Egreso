@@ -103,8 +103,10 @@
     .guest-list-group { border-bottom: 1px solid #d1d5db; padding: 0 0 9px; margin: 0 0 10px; }
     .guest-list-group h3 { margin: 0 0 4px; color: var(--primary); font-size: 0.95rem; }
     .guest-list-group p { margin: 0 0 4px; color: var(--muted); font-size: 0.8rem; }
-    .guest-list-group ul { margin: 0; padding-left: 18px; font-size: 0.84rem; }
+    .guest-list-group ul { margin: 0; padding: 0; list-style: none; font-size: 0.84rem; }
     .guest-list-group li { margin: 2px 0; }
+    .guest-list-group li.guest-seat { color: #1e3a8a; font-weight: 650; }
+    .guest-list-group li.guest-stands { color: #334155; }
     .guest-list-report-meta { margin: 0 0 12px; color: var(--muted); font-size: 0.82rem; }
     [hidden] { display: none !important; }
 
@@ -545,16 +547,16 @@
 
       const ubicacion = grupo.ubicacion || "Sin ubicación";
       const detalleUbicacion = document.createElement("p");
-      detalleUbicacion.textContent = "Ubicación asignada: " + ubicacion;
+      detalleUbicacion.textContent = "Ubicación: " + ubicacion;
       tarjeta.appendChild(detalleUbicacion);
 
       const lista = document.createElement("ul");
       grupo.invitados.forEach(invitado => {
         const item = document.createElement("li");
-        const zona = invitado.slot < 2
-          ? "Asiento: " + ubicacion
-          : "Gradas / público en general";
-        item.textContent = invitado.etiqueta + ": " + invitado.nombre + " — " + zona;
+        const tieneAsiento = invitado.slot < 2;
+        item.className = tieneAsiento ? "guest-seat" : "guest-stands";
+        item.textContent = (invitado.slot + 1) + ". " + invitado.nombre +
+          (tieneAsiento ? " — Asiento asignado" : " — Gradas");
         lista.appendChild(item);
       });
       tarjeta.appendChild(lista);
@@ -604,16 +606,19 @@
       documento.setFontSize(7.5);
       documento.setTextColor(75, 85, 99);
       documento.text(metadata, margen, margen + 11);
+      documento.setFontSize(7.5);
+      documento.setTextColor(30, 58, 138);
+      documento.text("1-2: asiento asignado | 3-5: gradas", margen, margen + 14);
       documento.setDrawColor(156, 163, 175);
-      documento.line(margen, margen + 14, anchoPagina - margen, margen + 14);
-      y = margen + 19;
+      documento.line(margen, margen + 17, anchoPagina - margen, margen + 17);
+      y = margen + 22;
     }
 
     function avanzarColumna(alturaNecesaria) {
       if (y + alturaNecesaria <= limiteY) return;
       if (columna === 0) {
         columna = 1;
-        y = margen + 19;
+        y = margen + 22;
       } else {
         documento.addPage();
         columna = 0;
@@ -628,19 +633,21 @@
       const x = posicionesX[columna];
       const anchoTexto = anchoColumna - 3;
       const lineasAlumno = documento.splitTextToSize(grupo.alumno, anchoTexto);
-      const textoUbicacion = "Ubicación asignada: " + (grupo.ubicacion || "Sin ubicación");
+      const textoUbicacion = "Ubicación: " + (grupo.ubicacion || "Sin ubicación");
       const lineasUbicacion = documento.splitTextToSize(textoUbicacion, anchoTexto);
       const lineasInvitados = grupo.invitados.map(invitado => {
-        const zona = invitado.slot < 2
-          ? "Asiento: " + (grupo.ubicacion || "Sin ubicación")
-          : "Gradas / público general";
-        return documento.splitTextToSize(
-          invitado.etiqueta + ": " + invitado.nombre + " - " + zona,
-          anchoTexto - 2
-        );
+        const tieneAsiento = invitado.slot < 2;
+        const zona = tieneAsiento ? "Asiento asignado" : "Gradas";
+        return {
+          tieneAsiento: tieneAsiento,
+          lineas: documento.splitTextToSize(
+            (invitado.slot + 1) + ". " + invitado.nombre + " - " + zona,
+            anchoTexto - 2
+          )
+        };
       });
       const alturaGrupo = lineasAlumno.length * 4.2 + lineasUbicacion.length * 3.5 +
-        lineasInvitados.reduce((total, lineas) => total + lineas.length * 3.7, 0) + 8;
+        lineasInvitados.reduce((total, invitado) => total + invitado.lineas.length * 3.7, 0) + 8;
 
       avanzarColumna(alturaGrupo);
       const xGrupo = posicionesX[columna];
@@ -657,10 +664,15 @@
       y += lineasUbicacion.length * 3.5 + 1;
 
       documento.setFontSize(8);
-      documento.setTextColor(31, 41, 55);
-      lineasInvitados.forEach(lineas => {
-        documento.text(lineas, xGrupo + 2, y);
-        y += lineas.length * 3.7;
+      lineasInvitados.forEach(invitado => {
+        documento.setFont("helvetica", invitado.tieneAsiento ? "bold" : "normal");
+        if (invitado.tieneAsiento) {
+          documento.setTextColor(30, 58, 138);
+        } else {
+          documento.setTextColor(31, 41, 55);
+        }
+        documento.text(invitado.lineas, xGrupo + 2, y);
+        y += invitado.lineas.length * 3.7;
       });
 
       y += 2;
