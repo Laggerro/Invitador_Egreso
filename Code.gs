@@ -727,7 +727,7 @@ function enviarInvitacionMail(destinatario, alumno, padre, acompanante, invitado
         </div>
 
         <p style="font-size: 14px; color: #4b5563; background: #f9fafb; padding: 12px; border-radius: 6px;">
-          ℹ️ <strong>Importante:</strong> Se recomienda ser puntual y asistir con vestimenta adecuada a la ocasión.
+          ℹ️ <strong>Importante:</strong> Se recomienda ser puntual y asistir con vestimenta formal.
         </p>
 
         <hr style="border: none; border-top: 1px solid #e5e7eb; margin: 22px 0;">

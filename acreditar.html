@@ -139,12 +139,12 @@
     <section class="card">
       <h2>Resumen de ingresos</h2>
       <div class="stats">
-        <div class="stat"><strong id="stat-ingresaron">0</strong><span>Personas ingresadas</span></div>
-        <div class="stat"><strong id="stat-pendientes">0</strong><span>Invitados pendientes</span></div>
-        <div class="stat"><strong id="stat-sin-invitacion">0</strong><span>Alumnos sin invitación</span></div>
+        <div class="stat"><strong id="stat-ingresaron">0</strong><span>Personas ya ingresadas</span></div>
+        <div class="stat"><strong id="stat-pendientes">0</strong><span>Invitados pendientes de ingreso</span></div>
+        <div class="stat"><strong id="stat-sin-invitacion">0</strong><span>Alumnos sin invitación creada aún</span></div>
         <div class="stat"><strong id="stat-manuales">0</strong><span>Ingresos manuales</span></div>
         <div class="stat"><strong id="stat-sin-invitados">0</strong><span>Alumnos registrados sin invitados</span></div>
-        <div class="stat"><strong id="stat-sin-acreditar">0</strong><span>Alumnos sin invitados acreditados</span></div>
+        <div class="stat"><strong id="stat-sin-acreditar">0</strong><span>Alumnos sin invitados acreditados/presentes</span></div>
       </div>
       <p id="total-esperados" class="muted"></p>
       <details>
@@ -407,7 +407,7 @@
       lista.appendChild(item);
     });
     document.getElementById("sin-invitacion-titulo").textContent =
-      "Ver alumnos sin invitación (" + resumen.alumnosSinInvitacion + ")";
+      "Ver alumnos sin invitación creada aún (" + resumen.alumnosSinInvitacion + ")";
 
     const listaSinAcreditar = document.getElementById("alumnos-sin-acreditar");
     listaSinAcreditar.replaceChildren();
@@ -417,7 +417,7 @@
       listaSinAcreditar.appendChild(item);
     });
     document.getElementById("sin-acreditar-titulo").textContent =
-      "Ver alumnos sin invitados acreditados (" + resumen.alumnosSinInvitadosAcreditados + ")";
+      "Ver alumnos sin invitados acreditados/presentes (" + resumen.alumnosSinInvitadosAcreditados + ")";
 
     const select = document.getElementById("manual-alumno");
     select.replaceChildren(new Option("Seleccioná un alumno/a", ""));
