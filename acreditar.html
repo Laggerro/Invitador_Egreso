@@ -246,6 +246,7 @@
   let camara = null;
   let detectorQR = null;
   let escaneando = false;
+  let busquedaActiva = false;
   let canvasQR = null;
   let contextoQR = null;
   let ultimoFrameQR = 0;
@@ -269,6 +270,52 @@
 
   window.addEventListener("DOMContentLoaded", restaurarSesion);
   window.addEventListener("pagehide", detenerCamara);
+  window.addEventListener("popstate", manejarHistorialBusqueda);
+
+  function registrarBusquedaEnHistorial(tipo, consulta) {
+    const estado = {
+      ...(history.state || {}),
+      acreditacionBusqueda: true,
+      tipoBusqueda: tipo,
+      consultaBusqueda: consulta
+    };
+    if (busquedaActiva) {
+      history.replaceState(estado, "", location.href);
+    } else {
+      history.pushState(estado, "", location.href);
+      busquedaActiva = true;
+    }
+  }
+
+  function manejarHistorialBusqueda(event) {
+    const estado = event.state;
+    if (estado && estado.acreditacionBusqueda) {
+      busquedaActiva = true;
+      if (estado.tipoBusqueda === "alumno") {
+        document.getElementById("student-search").value = estado.consultaBusqueda;
+        buscarAlumno();
+      } else if (estado.tipoBusqueda === "invitado") {
+        document.getElementById("guest-search").value = estado.consultaBusqueda;
+        buscarPorNombre();
+      } else if (estado.tipoBusqueda === "qr") {
+        document.getElementById("qr-token").value = estado.consultaBusqueda;
+        abrirQR(estado.consultaBusqueda);
+      }
+      return;
+    }
+
+    if (!busquedaActiva) return;
+    busquedaActiva = false;
+    detenerCamara();
+    grupoActual = null;
+    document.getElementById("student-search").value = "";
+    document.getElementById("student-search-results").replaceChildren();
+    document.getElementById("guest-search").value = "";
+    document.getElementById("search-results").replaceChildren();
+    document.getElementById("qr-token").value = "";
+    document.getElementById("group-section").hidden = true;
+    mostrarMensaje("", "");
+  }
 
   async function restaurarSesion() {
     sesion = sessionStorage.getItem(SESSION_KEY) || "";
@@ -437,6 +484,7 @@
       return;
     }
 
+    registrarBusquedaEnHistorial("qr", token);
     grupoActual = null;
     document.getElementById("group-section").hidden = true;
     try {
@@ -550,6 +598,7 @@
       return;
     }
 
+    registrarBusquedaEnHistorial("invitado", texto);
     try {
       const result = await solicitarAPI("buscarInvitado", { texto: texto });
       renderizarResultados(result.resultados || []);
@@ -569,6 +618,7 @@
       return;
     }
 
+    registrarBusquedaEnHistorial("alumno", texto);
     try {
       const result = await solicitarAPI("buscarAlumno", { texto: texto });
       renderizarAlumnos(result.resultados || []);
