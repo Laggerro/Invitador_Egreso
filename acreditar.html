@@ -3,6 +3,10 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
+  <meta http-equiv="Pragma" content="no-cache" />
+  <meta http-equiv="Expires" content="0" />
+  <meta name="app-version" content="2" />
   <title>Acreditación de ingreso - Colegio San Diego</title>
   <link rel="icon" type="image/png" href="logo.png?v=2" />
   <style>
@@ -232,8 +236,9 @@
 <script src="jsQR.js?v=2"></script>
 <script>
   const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbxzvJDOgtPmwEpM4y90hnEncBAJWQ1lh9NT5QBleGfl4S_9MS3yOwdsFEeOic9TfBvN/exec";
-  const SESSION_KEY = "colacion_acreditacion_sesion";
-  const USER_KEY = "colacion_acreditacion_usuario";
+  const APP_VERSION = 2;
+  const SESSION_KEY = `colacion_acreditacion_sesion_v${APP_VERSION}`;
+  const USER_KEY = `colacion_acreditacion_usuario_v${APP_VERSION}`;
   let sesion = "";
   let usuarioActivo = "";
   let alumnos = [];

@@ -3,6 +3,10 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
+  <meta http-equiv="Pragma" content="no-cache" />
+  <meta http-equiv="Expires" content="0" />
+  <meta name="app-version" content="2" />
   <title>Colegio San Diego - Invitación al Acto de Colación Egreso 2026</title>
   <link rel="icon" type="image/png" href="logo.png?v=2" />
   <style>
@@ -515,7 +519,8 @@
 <script>
   // ⚠️ REEMPLAZAR CON LA URL DE TU IMPLEMENTACIÓN DE GOOGLE APPS SCRIPT
   const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbxzvJDOgtPmwEpM4y90hnEncBAJWQ1lh9NT5QBleGfl4S_9MS3yOwdsFEeOic9TfBvN/exec";
-  const STORAGE_KEY = "colacion_san_diego_2026";
+  const APP_VERSION = 2;
+  const STORAGE_KEY = `colacion_san_diego_2026_v${APP_VERSION}`;
 
   let listaAlumnos = [];
   let alumnoElegido = "";
