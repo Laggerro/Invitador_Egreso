@@ -98,6 +98,14 @@
     #alumnos-sin-acreditar { columns: 2; padding-left: 22px; }
     #alumnos-sin-acreditar li { margin: 4px 0; }
     .section-note { margin: -5px 0 12px; color: var(--muted); font-size: 0.88rem; }
+    .guest-list-controls { display: flex; flex-wrap: wrap; gap: 10px; }
+    .guest-list-controls button { flex: 1 1 200px; }
+    .guest-list-group { border-bottom: 1px solid #d1d5db; padding: 0 0 9px; margin: 0 0 10px; }
+    .guest-list-group h3 { margin: 0 0 4px; color: var(--primary); font-size: 0.95rem; }
+    .guest-list-group p { margin: 0 0 4px; color: var(--muted); font-size: 0.8rem; }
+    .guest-list-group ul { margin: 0; padding-left: 18px; font-size: 0.84rem; }
+    .guest-list-group li { margin: 2px 0; }
+    .guest-list-report-meta { margin: 0 0 12px; color: var(--muted); font-size: 0.82rem; }
     [hidden] { display: none !important; }
 
     @media (max-width: 560px) {
@@ -112,6 +120,7 @@
       #alumnos-sin-invitacion { columns: 1; }
       #alumnos-sin-acreditar { columns: 1; }
     }
+
   </style>
 </head>
 <body>
@@ -230,10 +239,27 @@
       <input id="manual-nombre" autocomplete="off" placeholder="Apellido y nombre" />
       <button id="manual-add-button" class="primary full" type="button">Agregar y acreditar ingreso</button>
     </section>
+
+    <section id="guest-list-section" class="card">
+      <h2>Listado de invitados al Acto de Colación</h2>
+      <p class="section-note">Colegio San Diego · 2026. Agrupado por alumno/a en orden alfabético, con ubicación asignada. En celulares compatibles, Compartir PDF abrirá el menú para elegir WhatsApp.</p>
+      <div class="guest-list-controls">
+        <button id="load-guest-list-button" class="primary" type="button">Generar listado</button>
+        <button id="download-guest-list-button" class="secondary" type="button" disabled>Descargar PDF</button>
+        <button id="share-guest-list-button" class="secondary" type="button" disabled>Compartir PDF</button>
+      </div>
+      <div id="guest-list-report" hidden>
+        <h2>Listado de invitados al Acto de Colación</h2>
+        <p class="guest-list-report-meta">Colegio San Diego · 2026</p>
+        <p id="guest-list-report-count" class="guest-list-report-meta"></p>
+        <div id="guest-list-groups" class="guest-list-groups"></div>
+      </div>
+    </section>
   </section>
 </main>
 
 <script src="jsQR.js?v=2"></script>
+<script src="jspdf.umd.min.js?v=1"></script>
 <script>
   const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbxzvJDOgtPmwEpM4y90hnEncBAJWQ1lh9NT5QBleGfl4S_9MS3yOwdsFEeOic9TfBvN/exec";
   const APP_VERSION = 2;
@@ -242,6 +268,7 @@
   let sesion = "";
   let usuarioActivo = "";
   let alumnos = [];
+  let reporteInvitados = [];
   let grupoActual = null;
   let camara = null;
   let detectorQR = null;
@@ -254,6 +281,9 @@
   document.getElementById("login-form").addEventListener("submit", iniciarSesion);
   document.getElementById("logout-button").addEventListener("click", cerrarSesion);
   document.getElementById("refresh-button").addEventListener("click", cargarResumen);
+  document.getElementById("load-guest-list-button").addEventListener("click", cargarListadoInvitados);
+  document.getElementById("download-guest-list-button").addEventListener("click", descargarPDFListadoInvitados);
+  document.getElementById("share-guest-list-button").addEventListener("click", compartirListadoInvitados);
   document.getElementById("camera-button").addEventListener("click", alternarCamara);
   document.getElementById("camera-facing-mode").addEventListener("change", cambiarCamara);
   document.getElementById("open-token-button").addEventListener("click", () => abrirQR(document.getElementById("qr-token").value));
@@ -475,6 +505,230 @@
     select.replaceChildren(new Option("Seleccioná un alumno/a", ""));
     alumnos.forEach(nombre => select.add(new Option(nombre, nombre)));
     mostrarMensaje("", "");
+  }
+
+  async function cargarListadoInvitados() {
+    const button = document.getElementById("load-guest-list-button");
+    button.disabled = true;
+    button.textContent = "Cargando listado...";
+    mostrarMensaje("", "");
+    try {
+      const result = await solicitarAPI("listadoInvitados");
+      if (!Array.isArray(result.alumnos)) {
+        throw new Error("El servidor devolvió un listado de invitados inválido.");
+      }
+      reporteInvitados = result.alumnos;
+      renderizarListadoInvitados(reporteInvitados);
+      if (reporteInvitados.length === 0) {
+        mostrarMensaje("No hay invitados registrados para generar el listado.", "info");
+      }
+    } catch (error) {
+      mostrarMensaje(error.message || "No se pudo cargar el listado de invitados.", "error");
+    } finally {
+      button.disabled = false;
+      button.textContent = "Actualizar listado";
+    }
+  }
+
+  function renderizarListadoInvitados(grupos) {
+    const contenedor = document.getElementById("guest-list-groups");
+    const reporte = document.getElementById("guest-list-report");
+    const invitadosTotales = grupos.reduce((total, grupo) => total + grupo.invitados.length, 0);
+    contenedor.replaceChildren();
+
+    grupos.forEach(grupo => {
+      const tarjeta = document.createElement("article");
+      tarjeta.className = "guest-list-group";
+      const titulo = document.createElement("h3");
+      titulo.textContent = grupo.alumno;
+      tarjeta.appendChild(titulo);
+
+      const ubicacion = grupo.ubicacion || "Sin ubicación";
+      const detalleUbicacion = document.createElement("p");
+      detalleUbicacion.textContent = "Ubicación asignada: " + ubicacion;
+      tarjeta.appendChild(detalleUbicacion);
+
+      const lista = document.createElement("ul");
+      grupo.invitados.forEach(invitado => {
+        const item = document.createElement("li");
+        const zona = invitado.slot < 2
+          ? "Asiento: " + ubicacion
+          : "Gradas / público en general";
+        item.textContent = invitado.etiqueta + ": " + invitado.nombre + " — " + zona;
+        lista.appendChild(item);
+      });
+      tarjeta.appendChild(lista);
+      contenedor.appendChild(tarjeta);
+    });
+
+    document.getElementById("guest-list-report-count").textContent =
+      "Alumnos con invitados: " + grupos.length +
+      " · Invitados: " + invitadosTotales +
+      " · Generado: " + new Date().toLocaleString("es-AR");
+    reporte.hidden = grupos.length === 0;
+    document.getElementById("download-guest-list-button").disabled = grupos.length === 0;
+    document.getElementById("share-guest-list-button").disabled = grupos.length === 0;
+  }
+
+  function crearPDFListadoInvitados() {
+    if (!window.jspdf || typeof window.jspdf.jsPDF !== "function") {
+      throw new Error("No se pudo cargar el generador de PDF. Recargá la página e intentá nuevamente.");
+    }
+
+    const documento = new window.jspdf.jsPDF({ unit: "mm", format: "a4" });
+    const anchoPagina = documento.internal.pageSize.getWidth();
+    const altoPagina = documento.internal.pageSize.getHeight();
+    const margen = 12;
+    const espacioColumnas = 8;
+    const anchoColumna = (anchoPagina - margen * 2 - espacioColumnas) / 2;
+    const posicionesX = [margen, margen + anchoColumna + espacioColumnas];
+    const limiteY = altoPagina - margen - 7;
+    let columna = 0;
+    let y = 0;
+
+    const totalInvitados = reporteInvitados.reduce((total, grupo) => total + grupo.invitados.length, 0);
+    const tituloPDF = "Listado de invitados al Acto de Colación - Colegio San Diego 2026";
+    const metadata = "Alumnos con invitados: " + reporteInvitados.length +
+      " | Invitados: " + totalInvitados +
+      " | Generado: " + new Date().toLocaleString("es-AR");
+
+    function dibujarEncabezadoPagina() {
+      documento.setFont("helvetica", "bold");
+      documento.setFontSize(13);
+      documento.setTextColor(30, 58, 138);
+      documento.text("Listado de invitados al Acto de Colación", margen, margen + 2);
+      documento.setFont("helvetica", "normal");
+      documento.setFontSize(9);
+      documento.setTextColor(55, 65, 81);
+      documento.text("Colegio San Diego - 2026", margen, margen + 7);
+      documento.setFontSize(7.5);
+      documento.setTextColor(75, 85, 99);
+      documento.text(metadata, margen, margen + 11);
+      documento.setDrawColor(156, 163, 175);
+      documento.line(margen, margen + 14, anchoPagina - margen, margen + 14);
+      y = margen + 19;
+    }
+
+    function avanzarColumna(alturaNecesaria) {
+      if (y + alturaNecesaria <= limiteY) return;
+      if (columna === 0) {
+        columna = 1;
+        y = margen + 19;
+      } else {
+        documento.addPage();
+        columna = 0;
+        dibujarEncabezadoPagina();
+      }
+    }
+
+    documento.setProperties({ title: tituloPDF, subject: "Acto de Colación - Colegio San Diego 2026" });
+    dibujarEncabezadoPagina();
+
+    reporteInvitados.forEach(grupo => {
+      const x = posicionesX[columna];
+      const anchoTexto = anchoColumna - 3;
+      const lineasAlumno = documento.splitTextToSize(grupo.alumno, anchoTexto);
+      const textoUbicacion = "Ubicación asignada: " + (grupo.ubicacion || "Sin ubicación");
+      const lineasUbicacion = documento.splitTextToSize(textoUbicacion, anchoTexto);
+      const lineasInvitados = grupo.invitados.map(invitado => {
+        const zona = invitado.slot < 2
+          ? "Asiento: " + (grupo.ubicacion || "Sin ubicación")
+          : "Gradas / público general";
+        return documento.splitTextToSize(
+          invitado.etiqueta + ": " + invitado.nombre + " - " + zona,
+          anchoTexto - 2
+        );
+      });
+      const alturaGrupo = lineasAlumno.length * 4.2 + lineasUbicacion.length * 3.5 +
+        lineasInvitados.reduce((total, lineas) => total + lineas.length * 3.7, 0) + 8;
+
+      avanzarColumna(alturaGrupo);
+      const xGrupo = posicionesX[columna];
+      documento.setFont("helvetica", "bold");
+      documento.setFontSize(9);
+      documento.setTextColor(30, 58, 138);
+      documento.text(lineasAlumno, xGrupo, y);
+      y += lineasAlumno.length * 4.2;
+
+      documento.setFont("helvetica", "normal");
+      documento.setFontSize(7.5);
+      documento.setTextColor(75, 85, 99);
+      documento.text(lineasUbicacion, xGrupo, y);
+      y += lineasUbicacion.length * 3.5 + 1;
+
+      documento.setFontSize(8);
+      documento.setTextColor(31, 41, 55);
+      lineasInvitados.forEach(lineas => {
+        documento.text(lineas, xGrupo + 2, y);
+        y += lineas.length * 3.7;
+      });
+
+      y += 2;
+      documento.setDrawColor(209, 213, 219);
+      documento.line(xGrupo, y, xGrupo + anchoColumna, y);
+      y += 4;
+    });
+
+    const paginas = documento.internal.getNumberOfPages();
+    for (let pagina = 1; pagina <= paginas; pagina++) {
+      documento.setPage(pagina);
+      documento.setFont("helvetica", "normal");
+      documento.setFontSize(7);
+      documento.setTextColor(107, 114, 128);
+      documento.text("Página " + pagina + " de " + paginas, anchoPagina - margen, altoPagina - 5, { align: "right" });
+    }
+    return documento;
+  }
+
+  function descargarPDFListadoInvitados() {
+    if (reporteInvitados.length === 0) return;
+    try {
+      crearPDFListadoInvitados().save("listado-invitados-colegio-san-diego-2026.pdf");
+    } catch (error) {
+      mostrarMensaje(error.message || "No se pudo generar el PDF.", "error");
+    }
+  }
+
+  async function compartirListadoInvitados() {
+    if (reporteInvitados.length === 0) return;
+    let archivo;
+    let blob;
+    try {
+      const documento = crearPDFListadoInvitados();
+      blob = documento.output("blob");
+      if (typeof File !== "undefined") {
+        archivo = new File(
+          [blob],
+          "listado-invitados-colegio-san-diego-2026.pdf",
+          { type: "application/pdf" }
+        );
+      }
+    } catch (error) {
+      mostrarMensaje(error.message || "No se pudo generar el PDF para compartir.", "error");
+      return;
+    }
+
+    if (archivo && navigator.share && navigator.canShare && navigator.canShare({ files: [archivo] })) {
+      try {
+        await navigator.share({
+          title: "Listado de invitados al Acto de Colación - Colegio San Diego 2026",
+          files: [archivo]
+        });
+        return;
+      } catch (error) {
+        if (error.name === "AbortError") return;
+        mostrarMensaje("No se pudo compartir el archivo. Probá descargar el PDF.", "error");
+        return;
+      }
+    }
+
+    const url = URL.createObjectURL(blob);
+    const enlace = document.createElement("a");
+    enlace.href = url;
+    enlace.download = "listado-invitados-colegio-san-diego-2026.pdf";
+    enlace.click();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+    mostrarMensaje("Este navegador no permite compartir archivos directamente. Descargué el PDF; adjuntalo en WhatsApp.", "info");
   }
 
   async function abrirQR(valor) {

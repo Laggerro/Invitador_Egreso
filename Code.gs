@@ -221,7 +221,7 @@ function procesarInvitacion(data) {
 }
 
 function esAccionAcreditacion(accion) {
-  return ["resumen", "detalleQr", "buscarInvitado", "buscarAlumno", "acreditarGrupo", "acreditarInvitado", "agregarManual"]
+  return ["resumen", "listadoInvitados", "detalleQr", "buscarInvitado", "buscarAlumno", "acreditarGrupo", "acreditarInvitado", "agregarManual"]
     .indexOf(accion) !== -1;
 }
 
@@ -306,6 +306,8 @@ function procesarAccionAcreditacion(data, usuario) {
   switch (data.accion) {
     case "resumen":
       return respuestaJSON(obtenerResumenAcreditacion(ss, hojaReg, hojaUbi));
+    case "listadoInvitados":
+      return respuestaJSON(obtenerListadoInvitados(hojaReg, hojaUbi));
     case "detalleQr":
       return respuestaJSON(obtenerGrupoPorQR(ss, hojaReg, data.token));
     case "buscarInvitado":
@@ -383,6 +385,50 @@ function obtenerResumenAcreditacion(ss, hojaReg, hojaUbi) {
     alumnosSinInvitadosAcreditados: alumnosSinInvitadosAcreditados,
     alumnos: alumnosPadron
   };
+}
+
+function obtenerListadoInvitados(hojaReg, hojaUbi) {
+  const ubicaciones = hojaUbi.getDataRange().getValues();
+  const ubicacionesPorAlumno = Object.create(null);
+  for (let i = 1; i < ubicaciones.length; i++) {
+    const alumno = String(ubicaciones[i][1] || "").trim();
+    const alumnoNorm = normalizarNombre(alumno);
+    if (alumnoNorm && !ubicacionesPorAlumno[alumnoNorm]) {
+      ubicacionesPorAlumno[alumnoNorm] = String(ubicaciones[i][0] || "").trim();
+    }
+  }
+
+  const registros = hojaReg.getDataRange().getValues();
+  const alumnosPorNombre = Object.create(null);
+  const alumnos = [];
+  for (let i = 1; i < registros.length; i++) {
+    const fila = registros[i];
+    const alumno = String(fila[1] || "").trim();
+    if (!alumno) continue;
+    const alumnoNorm = normalizarNombre(alumno);
+
+    const invitados = ATTENDEE_COLUMNS.map((columna, slot) => ({
+      slot: slot,
+      etiqueta: etiquetaInvitado(slot),
+      nombre: valorRegistrado(fila[columna])
+    })).filter(invitado => invitado.nombre);
+    if (invitados.length === 0) continue;
+
+    let grupo = alumnosPorNombre[alumnoNorm];
+    if (!grupo) {
+      grupo = {
+        alumno: alumno,
+        ubicacion: String(fila[2] || "").trim() || ubicacionesPorAlumno[alumnoNorm] || "",
+        invitados: []
+      };
+      alumnosPorNombre[alumnoNorm] = grupo;
+      alumnos.push(grupo);
+    }
+    grupo.invitados.push.apply(grupo.invitados, invitados);
+  }
+
+  alumnos.sort((a, b) => a.alumno.localeCompare(b.alumno, "es", { sensitivity: "base" }));
+  return { ok: true, alumnos: alumnos };
 }
 
 function obtenerGrupoPorQR(ss, hojaReg, token) {
