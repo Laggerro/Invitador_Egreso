@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Acreditación de ingreso - Colegio San Diego</title>
+  <link rel="icon" type="image/png" href="logo.png?v=2" />
   <style>
     :root {
       --primary: #1e3a8a;
@@ -48,6 +49,9 @@
     .full { width: 100%; margin-top: 12px; }
     .header { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
     .header p { margin: 4px 0 0; color: var(--muted); }
+    .search-student { background: #eff6ff; border-left: 5px solid #60a5fa; }
+    .search-qr { background: #f5f3ff; border-left: 5px solid #a78bfa; }
+    .search-guest { background: #fff7ed; border-left: 5px solid #fb923c; }
     .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(145px, 1fr)); gap: 10px; }
     .stat { border-radius: 10px; background: var(--primary-light); padding: 14px; }
     .stat strong { display: block; color: var(--primary); font-size: 1.7rem; }
@@ -81,6 +85,7 @@
     .student-result p { margin: 5px 0; }
     .student-guests { display: grid; gap: 6px; margin: 10px 0 0; padding: 0; list-style: none; }
     .student-guests li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0; padding: 8px; border: 1px solid #e5e7eb; border-radius: 8px; }
+    .student-checkin-button { margin-left: auto; }
     .student-guest-status { color: var(--success); font-weight: 600; }
     details { margin-top: 12px; }
     details summary { cursor: pointer; font-weight: 650; color: var(--primary); }
@@ -99,6 +104,7 @@
       .row { align-items: stretch; flex-direction: column; }
       .result { align-items: stretch; flex-direction: column; }
       .result button { width: 100%; }
+      .student-checkin-button { width: 100%; }
       #alumnos-sin-invitacion { columns: 1; }
       #alumnos-sin-acreditar { columns: 1; }
     }
@@ -152,9 +158,9 @@
       <button id="refresh-button" class="secondary full" type="button">Actualizar resumen</button>
     </section>
 
-    <section class="card">
+    <section class="card search-student">
       <h2>Buscar alumno/a</h2>
-      <p class="section-note">Buscá por nombre o apellido para ver sus invitados y quiénes ya ingresaron.</p>
+      <p class="section-note">Buscá por nombre o apellido para ver a sus acompañantes y acreditar a cada uno.</p>
       <div class="row">
         <div>
           <label for="student-search">Nombre o apellido del alumno/a</label>
@@ -165,7 +171,7 @@
       <div id="student-search-results" class="student-results" aria-live="polite"></div>
     </section>
 
-    <section class="card">
+    <section class="card search-qr">
       <h2>Escanear invitación grupal</h2>
       <p class="section-note">El QR abre la lista del grupo. Marcá únicamente a quienes estén presentes; las acreditaciones previas quedan registradas.</p>
       <div class="row">
@@ -196,7 +202,7 @@
       </div>
     </section>
 
-    <section class="card">
+    <section class="card search-guest">
       <h2>Buscar invitado/a por nombre</h2>
       <p class="section-note">Usá esta opción si la persona no presenta el QR, pero figura en la invitación.</p>
       <div class="row">
@@ -448,9 +454,10 @@
     const lista = document.getElementById("group-guests");
     lista.replaceChildren();
     grupo.invitados.forEach(invitado => {
+      const slot = invitado.slot;
       const fila = document.createElement("div");
-      fila.className = "guest " + (invitado.slot < 2 ? "guest-seated" : "guest-stands");
-      const ubicacion = crearEtiquetaUbicacion(invitado.slot, grupo.ubicacion);
+      fila.className = "guest " + (slot < 2 ? "guest-seated" : "guest-stands");
+      const ubicacion = crearEtiquetaUbicacion(slot, grupo.ubicacion);
       if (invitado.ingresado) {
         const nombre = document.createElement("strong");
         nombre.textContent = invitado.etiqueta + ": " + invitado.nombre;
@@ -462,7 +469,7 @@
         const label = document.createElement("label");
         const check = document.createElement("input");
         check.type = "checkbox";
-        check.dataset.slot = invitado.slot;
+        check.dataset.slot = slot;
         const nombre = document.createElement("span");
         nombre.textContent = invitado.etiqueta + ": " + invitado.nombre;
         label.append(check, nombre);
@@ -574,16 +581,27 @@
         const lista = document.createElement("ul");
         lista.className = "student-guests";
         resultado.invitados.forEach(invitado => {
+          const slot = invitado.slot;
           const item = document.createElement("li");
-          item.className = invitado.slot < 2 ? "student-guest-seated" : "student-guest-stands";
+          item.className = slot < 2 ? "student-guest-seated" : "student-guest-stands";
           item.append(document.createTextNode(invitado.etiqueta + ": " + invitado.nombre));
-          item.appendChild(crearEtiquetaUbicacion(invitado.slot, resultado.ubicacion));
+          item.appendChild(crearEtiquetaUbicacion(slot, resultado.ubicacion));
           const estado = document.createElement("span");
           estado.className = invitado.ingresado ? "student-guest-status" : "muted";
           estado.textContent = invitado.ingresado
             ? "Acreditado" + (invitado.fechaIngreso ? " · " + invitado.fechaIngreso : "")
             : "Pendiente de acreditar";
           item.appendChild(estado);
+          if (!invitado.ingresado) {
+            const acreditar = document.createElement("button");
+            acreditar.type = "button";
+            acreditar.className = "primary student-checkin-button";
+            acreditar.textContent = "Acreditar ingreso";
+            acreditar.addEventListener("click", () =>
+              acreditarAcompanante(resultado.alumno, slot, buscarAlumno)
+            );
+            item.appendChild(acreditar);
+          }
           lista.appendChild(item);
         });
         tarjeta.appendChild(lista);
@@ -604,14 +622,15 @@
     const contenedor = document.getElementById("search-results");
     contenedor.replaceChildren();
     resultados.forEach(resultado => {
+      const slot = resultado.slot;
       const fila = document.createElement("div");
-      fila.className = "result " + (resultado.slot < 2 ? "result-seated" : "result-stands");
+      fila.className = "result " + (slot < 2 ? "result-seated" : "result-stands");
       const info = document.createElement("div");
       const nombre = document.createElement("strong");
       nombre.textContent = resultado.etiqueta + ": " + resultado.nombre;
       const alumno = document.createElement("p");
       alumno.textContent = "Alumno/a: " + resultado.alumno;
-      info.append(nombre, alumno, crearEtiquetaUbicacion(resultado.slot, resultado.ubicacion));
+      info.append(nombre, alumno, crearEtiquetaUbicacion(slot, resultado.ubicacion));
       const boton = document.createElement("button");
       boton.type = "button";
       boton.className = resultado.ingresado ? "secondary" : "primary";
@@ -619,19 +638,21 @@
       boton.textContent = resultado.ingresado
         ? "Ya ingresó" + (resultado.fechaIngreso ? " · " + resultado.fechaIngreso : "")
         : "Acreditar ingreso";
-      boton.addEventListener("click", () => acreditarPorNombre(resultado));
+      boton.addEventListener("click", () =>
+        acreditarAcompanante(resultado.alumno, slot, buscarPorNombre)
+      );
       fila.append(info, boton);
       contenedor.appendChild(fila);
     });
   }
 
-  async function acreditarPorNombre(resultado) {
+  async function acreditarAcompanante(alumno, slot, actualizarResultados) {
     try {
       const result = await solicitarAPI("acreditarInvitado", {
-        alumno: resultado.alumno,
-        slot: resultado.slot
+        alumno: alumno,
+        slot: slot
       });
-      await buscarPorNombre();
+      await actualizarResultados();
       await cargarResumen();
       mostrarMensaje(result.yaIngresado ? "Esa persona ya estaba acreditada." : "Ingreso registrado para " + result.nombre + ".", "success");
     } catch (error) {
