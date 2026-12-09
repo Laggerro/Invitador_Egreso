@@ -316,6 +316,8 @@ function procesarAccionAcreditacion(data, usuario) {
       return respuestaJSON(acreditarGrupo(ss, hojaReg, data.token, data.slots));
     case "acreditarInvitado":
       return respuestaJSON(acreditarInvitado(hojaReg, data.alumno, data.slot));
+    case "desacreditarInvitado":
+      return respuestaJSON(desacreditarInvitado(hojaReg, data.alumno, data.slot));
     case "agregarManual":
       return respuestaJSON(agregarInvitadoManual(ss, hojaReg, data.alumno, data.nombre, usuario));
     default:
@@ -558,6 +560,26 @@ function acreditarInvitado(hojaReg, alumno, slot) {
     if (actual) return { ok: true, yaIngresado: true, nombre: nombre };
     hojaReg.getRange(i + 1, CHECKIN_START_COLUMN + numeroSlot).setValue(new Date());
     return { ok: true, yaIngresado: false, nombre: nombre };
+  }
+  return { ok: false, error: "No se encontró una invitación para ese alumno/a." };
+}
+
+function desacreditarInvitado(hojaReg, alumno, slot) {
+  const alumnoNorm = normalizarNombre(alumno);
+  const numeroSlot = Number(slot);
+  if (!alumnoNorm || !Number.isInteger(numeroSlot) || numeroSlot < 0 || numeroSlot >= ATTENDEE_COLUMNS.length) {
+    return { ok: false, error: "La selección del acompañante no es válida." };
+  }
+
+  const registros = hojaReg.getDataRange().getValues();
+  for (let i = 1; i < registros.length; i++) {
+    if (normalizarNombre(registros[i][1]) !== alumnoNorm) continue;
+    const nombre = valorRegistrado(registros[i][ATTENDEE_COLUMNS[numeroSlot]]);
+    if (!nombre) return { ok: false, error: "Ese acompañante no figura en la invitación." };
+    const actual = registros[i][CHECKIN_START_COLUMN - 1 + numeroSlot];
+    if (!actual) return { ok: true, yaDesacreditado: true, nombre: nombre };
+    hojaReg.getRange(i + 1, CHECKIN_START_COLUMN + numeroSlot).clearContent();
+    return { ok: true, yaDesacreditado: false, nombre: nombre };
   }
   return { ok: false, error: "No se encontró una invitación para ese alumno/a." };
 }

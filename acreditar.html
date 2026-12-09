@@ -173,7 +173,7 @@
 
     <section class="card search-qr">
       <h2>Escanear invitación grupal</h2>
-      <p class="section-note">El QR abre la lista del grupo. Marcá únicamente a quienes estén presentes; las acreditaciones previas quedan registradas.</p>
+      <p class="section-note">Los acompañantes que ya ingresaron aparecen tildados. Marcá solo a quienes estén presentes y todavía figuren pendientes.</p>
       <div class="row">
         <div>
           <label for="camera-facing-mode">Cámara</label>
@@ -453,27 +453,51 @@
 
     const lista = document.getElementById("group-guests");
     lista.replaceChildren();
+    if (grupo.invitados.length === 0) {
+      const vacio = document.createElement("p");
+      vacio.className = "muted";
+      vacio.textContent = "No hay acompañantes registrados en esta invitación.";
+      lista.appendChild(vacio);
+    }
     grupo.invitados.forEach(invitado => {
       const slot = invitado.slot;
       const fila = document.createElement("div");
       fila.className = "guest " + (slot < 2 ? "guest-seated" : "guest-stands");
       const ubicacion = crearEtiquetaUbicacion(slot, grupo.ubicacion);
+      const label = document.createElement("label");
+      const check = document.createElement("input");
+      check.type = "checkbox";
+      check.checked = Boolean(invitado.ingresado);
+      check.dataset.slot = slot;
+      check.dataset.ingresado = String(Boolean(invitado.ingresado));
+      const nombre = document.createElement("span");
+      nombre.textContent = invitado.etiqueta + ": " + invitado.nombre;
+      label.append(check, nombre);
+      fila.append(label, ubicacion);
       if (invitado.ingresado) {
-        const nombre = document.createElement("strong");
-        nombre.textContent = invitado.etiqueta + ": " + invitado.nombre;
+        check.addEventListener("change", async () => {
+          if (check.checked) return;
+          const token = grupoActual && grupoActual.token;
+          check.disabled = true;
+          const confirmado = await desacreditarAcompanante(
+            grupo.alumno,
+            slot,
+            invitado.nombre,
+            async () => {
+              const actualizado = await solicitarAPI("detalleQr", { token: token });
+              grupoActual = { token: token, ...actualizado };
+              renderizarGrupo(actualizado);
+            }
+          );
+          if (!confirmado) {
+            check.checked = true;
+            check.disabled = false;
+          }
+        });
         const estado = document.createElement("span");
         estado.className = "guest-status";
         estado.textContent = "Ya ingresó" + (invitado.fechaIngreso ? " · " + invitado.fechaIngreso : "");
-        fila.append(nombre, ubicacion, estado);
-      } else {
-        const label = document.createElement("label");
-        const check = document.createElement("input");
-        check.type = "checkbox";
-        check.dataset.slot = slot;
-        const nombre = document.createElement("span");
-        nombre.textContent = invitado.etiqueta + ": " + invitado.nombre;
-        label.append(check, nombre);
-        fila.append(label, ubicacion);
+        fila.appendChild(estado);
       }
       lista.appendChild(fila);
     });
@@ -496,7 +520,7 @@
 
   async function acreditarSeleccionados() {
     if (!grupoActual) return;
-    const slots = Array.from(document.querySelectorAll("#group-guests input:checked"))
+    const slots = Array.from(document.querySelectorAll("#group-guests input:checked[data-ingresado='false']"))
       .map(check => Number(check.dataset.slot));
     if (slots.length === 0) {
       mostrarMensaje("Marcá al menos una persona que esté presente.", "info");
@@ -592,16 +616,18 @@
             ? "Acreditado" + (invitado.fechaIngreso ? " · " + invitado.fechaIngreso : "")
             : "Pendiente de acreditar";
           item.appendChild(estado);
-          if (!invitado.ingresado) {
-            const acreditar = document.createElement("button");
-            acreditar.type = "button";
-            acreditar.className = "primary student-checkin-button";
-            acreditar.textContent = "Acreditar ingreso";
-            acreditar.addEventListener("click", () =>
-              acreditarAcompanante(resultado.alumno, slot, buscarAlumno)
-            );
-            item.appendChild(acreditar);
-          }
+          const acreditar = document.createElement("button");
+          acreditar.type = "button";
+          acreditar.className = (invitado.ingresado ? "secondary" : "primary") + " student-checkin-button";
+          acreditar.textContent = invitado.ingresado ? "Deshacer acreditación" : "Acreditar ingreso";
+          acreditar.addEventListener("click", () => {
+            if (invitado.ingresado) {
+              desacreditarAcompanante(resultado.alumno, slot, invitado.nombre, buscarAlumno);
+            } else {
+              acreditarAcompanante(resultado.alumno, slot, buscarAlumno);
+            }
+          });
+          item.appendChild(acreditar);
           lista.appendChild(item);
         });
         tarjeta.appendChild(lista);
@@ -634,13 +660,16 @@
       const boton = document.createElement("button");
       boton.type = "button";
       boton.className = resultado.ingresado ? "secondary" : "primary";
-      boton.disabled = resultado.ingresado;
       boton.textContent = resultado.ingresado
-        ? "Ya ingresó" + (resultado.fechaIngreso ? " · " + resultado.fechaIngreso : "")
+        ? "Deshacer acreditación"
         : "Acreditar ingreso";
-      boton.addEventListener("click", () =>
-        acreditarAcompanante(resultado.alumno, slot, buscarPorNombre)
-      );
+      boton.addEventListener("click", () => {
+        if (resultado.ingresado) {
+          desacreditarAcompanante(resultado.alumno, slot, resultado.nombre, buscarPorNombre);
+        } else {
+          acreditarAcompanante(resultado.alumno, slot, buscarPorNombre);
+        }
+      });
       fila.append(info, boton);
       contenedor.appendChild(fila);
     });
@@ -657,6 +686,28 @@
       mostrarMensaje(result.yaIngresado ? "Esa persona ya estaba acreditada." : "Ingreso registrado para " + result.nombre + ".", "success");
     } catch (error) {
       mostrarMensaje(error.message, "error");
+    }
+  }
+
+  async function desacreditarAcompanante(alumno, slot, nombre, actualizarResultados) {
+    if (!window.confirm("¿Confirmás anular la acreditación de " + nombre + "?")) return false;
+    try {
+      const result = await solicitarAPI("desacreditarInvitado", {
+        alumno: alumno,
+        slot: slot
+      });
+      await actualizarResultados();
+      await cargarResumen();
+      mostrarMensaje(
+        result.yaDesacreditado
+          ? "La acreditación de " + result.nombre + " ya estaba anulada."
+          : "Se anuló la acreditación de " + result.nombre + ".",
+        "success"
+      );
+      return true;
+    } catch (error) {
+      mostrarMensaje(error.message, "error");
+      return false;
     }
   }
 
