@@ -66,6 +66,11 @@
     .guest { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
     .guest label { display: flex; align-items: center; gap: 10px; margin: 0; font-weight: 500; }
     .guest input { width: 20px; height: 20px; margin: 0; }
+    .guest-seated, .result-seated, .student-guest-seated { background: #fff7ed; border-color: #fdba74; }
+    .guest-stands, .result-stands, .student-guest-stands { background: #ecfeff; border-color: #a5f3fc; }
+    .location-badge { display: inline-block; flex: 0 0 auto; padding: 4px 8px; border-radius: 999px; font-size: 0.78rem; font-weight: 650; }
+    .location-badge.seated { color: #9a3412; background: #ffedd5; }
+    .location-badge.stands { color: #155e75; background: #cffafe; }
     .guest-status { color: var(--success); font-size: 0.86rem; font-weight: 600; }
     .result { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
     .result p { margin: 3px 0; }
@@ -74,8 +79,8 @@
     .student-result { border: 1px solid #e5e7eb; border-radius: 8px; padding: 14px; }
     .student-result h3 { margin: 0; color: var(--primary); }
     .student-result p { margin: 5px 0; }
-    .student-guests { margin: 10px 0 0; padding-left: 20px; }
-    .student-guests li { margin: 5px 0; }
+    .student-guests { display: grid; gap: 6px; margin: 10px 0 0; padding: 0; list-style: none; }
+    .student-guests li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0; padding: 8px; border: 1px solid #e5e7eb; border-radius: 8px; }
     .student-guest-status { color: var(--success); font-weight: 600; }
     details { margin-top: 12px; }
     details summary { cursor: pointer; font-weight: 650; color: var(--primary); }
@@ -163,7 +168,16 @@
     <section class="card">
       <h2>Escanear invitación grupal</h2>
       <p class="section-note">El QR abre la lista del grupo. Marcá únicamente a quienes estén presentes; las acreditaciones previas quedan registradas.</p>
-      <button id="camera-button" class="primary" type="button">Abrir cámara para escanear</button>
+      <div class="row">
+        <div>
+          <label for="camera-facing-mode">Cámara</label>
+          <select id="camera-facing-mode">
+            <option value="environment" selected>Posterior</option>
+            <option value="user">Delantera</option>
+          </select>
+        </div>
+        <button id="camera-button" class="primary" type="button">Abrir cámara para escanear</button>
+      </div>
       <video id="camera-video" class="camera" playsinline muted></video>
       <div class="row">
         <div>
@@ -229,6 +243,7 @@
   document.getElementById("logout-button").addEventListener("click", cerrarSesion);
   document.getElementById("refresh-button").addEventListener("click", cargarResumen);
   document.getElementById("camera-button").addEventListener("click", alternarCamara);
+  document.getElementById("camera-facing-mode").addEventListener("change", cambiarCamara);
   document.getElementById("open-token-button").addEventListener("click", () => abrirQR(document.getElementById("qr-token").value));
   document.getElementById("checkin-group-button").addEventListener("click", acreditarSeleccionados);
   document.getElementById("search-button").addEventListener("click", buscarPorNombre);
@@ -426,20 +441,23 @@
   function renderizarGrupo(grupo) {
     document.getElementById("group-section").hidden = false;
     document.getElementById("group-title").textContent = grupo.alumno;
-    document.getElementById("group-location").textContent = "Ubicación asignada: " + (grupo.ubicacion || "Sin ubicación");
+    document.getElementById("group-location").textContent =
+      "Acompañantes 1 y 2 · Asiento asignado: " + (grupo.ubicacion || "Sin ubicación") +
+      " · Acompañantes 3, 4 y 5 · Gradas / público en general";
 
     const lista = document.getElementById("group-guests");
     lista.replaceChildren();
     grupo.invitados.forEach(invitado => {
       const fila = document.createElement("div");
-      fila.className = "guest";
+      fila.className = "guest " + (invitado.slot < 2 ? "guest-seated" : "guest-stands");
+      const ubicacion = crearEtiquetaUbicacion(invitado.slot, grupo.ubicacion);
       if (invitado.ingresado) {
         const nombre = document.createElement("strong");
         nombre.textContent = invitado.etiqueta + ": " + invitado.nombre;
         const estado = document.createElement("span");
         estado.className = "guest-status";
         estado.textContent = "Ya ingresó" + (invitado.fechaIngreso ? " · " + invitado.fechaIngreso : "");
-        fila.append(nombre, estado);
+        fila.append(nombre, ubicacion, estado);
       } else {
         const label = document.createElement("label");
         const check = document.createElement("input");
@@ -448,7 +466,7 @@
         const nombre = document.createElement("span");
         nombre.textContent = invitado.etiqueta + ": " + invitado.nombre;
         label.append(check, nombre);
-        fila.appendChild(label);
+        fila.append(label, ubicacion);
       }
       lista.appendChild(fila);
     });
@@ -557,7 +575,9 @@
         lista.className = "student-guests";
         resultado.invitados.forEach(invitado => {
           const item = document.createElement("li");
-          item.append(document.createTextNode(invitado.etiqueta + ": " + invitado.nombre + " · "));
+          item.className = invitado.slot < 2 ? "student-guest-seated" : "student-guest-stands";
+          item.append(document.createTextNode(invitado.etiqueta + ": " + invitado.nombre));
+          item.appendChild(crearEtiquetaUbicacion(invitado.slot, resultado.ubicacion));
           const estado = document.createElement("span");
           estado.className = invitado.ingresado ? "student-guest-status" : "muted";
           estado.textContent = invitado.ingresado
@@ -585,13 +605,13 @@
     contenedor.replaceChildren();
     resultados.forEach(resultado => {
       const fila = document.createElement("div");
-      fila.className = "result";
+      fila.className = "result " + (resultado.slot < 2 ? "result-seated" : "result-stands");
       const info = document.createElement("div");
       const nombre = document.createElement("strong");
-      nombre.textContent = resultado.nombre;
+      nombre.textContent = resultado.etiqueta + ": " + resultado.nombre;
       const alumno = document.createElement("p");
-      alumno.textContent = resultado.etiqueta + " · Alumno/a: " + resultado.alumno + " · " + resultado.ubicacion;
-      info.append(nombre, alumno);
+      alumno.textContent = "Alumno/a: " + resultado.alumno;
+      info.append(nombre, alumno, crearEtiquetaUbicacion(resultado.slot, resultado.ubicacion));
       const boton = document.createElement("button");
       boton.type = "button";
       boton.className = resultado.ingresado ? "secondary" : "primary";
@@ -619,6 +639,16 @@
     }
   }
 
+  function crearEtiquetaUbicacion(slot, ubicacion) {
+    const etiqueta = document.createElement("span");
+    const tieneAsiento = slot < 2;
+    etiqueta.className = "location-badge " + (tieneAsiento ? "seated" : "stands");
+    etiqueta.textContent = tieneAsiento
+      ? "Asiento asignado: " + (ubicacion || "Sin ubicación")
+      : "Gradas / público en general";
+    return etiqueta;
+  }
+
   async function agregarManual() {
     const alumno = document.getElementById("manual-alumno").value;
     const nombre = document.getElementById("manual-nombre").value.trim();
@@ -641,12 +671,18 @@
       return;
     }
 
+    const selectorCamara = document.getElementById("camera-facing-mode");
+    selectorCamara.disabled = true;
     try {
       detectorQR = "BarcodeDetector" in window ? new BarcodeDetector({ formats: ["qr_code"] }) : null;
       canvasQR = document.createElement("canvas");
       contextoQR = canvasQR.getContext("2d", { willReadFrequently: true });
       camara = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: { ideal: "environment" }, width: { ideal: 640 }, height: { ideal: 480 } },
+        video: {
+          facingMode: { ideal: document.getElementById("camera-facing-mode").value },
+          width: { ideal: 640 },
+          height: { ideal: 480 }
+        },
         audio: false
       });
       const video = document.getElementById("camera-video");
@@ -654,10 +690,12 @@
       video.style.display = "block";
       await video.play();
       escaneando = true;
+      selectorCamara.disabled = false;
       document.getElementById("camera-button").textContent = "Detener cámara";
       requestAnimationFrame(leerFrameQR);
     } catch (error) {
       detenerCamara();
+      selectorCamara.disabled = false;
       mostrarMensaje("No se pudo abrir la cámara. Revisá los permisos del navegador y volvé a intentar.", "error");
     }
   }
@@ -668,6 +706,12 @@
     } else {
       iniciarCamara();
     }
+  }
+
+  function cambiarCamara() {
+    if (!escaneando) return;
+    detenerCamara();
+    iniciarCamara();
   }
 
   async function leerFrameQR() {

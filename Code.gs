@@ -7,7 +7,7 @@ const CHECKIN_START_COLUMN = 13;
 const ATTENDEE_COLUMNS = [3, 4, 5, 6, 7];
 const ATTENDANCE_HEADERS = [
   "Token QR",
-  "Ingreso Invitado 1",
+  "Ingreso Acompañante 1",
   "Ingreso Acompañante 2",
   "Ingreso Acompañante 3",
   "Ingreso Acompañante 4",
@@ -50,7 +50,7 @@ function doPost(e) {
 function procesarInvitacion(data) {
     const accion = data.accion; // "registrar", "editar" o "consultar"
     const alumno = (data.alumno || "").trim();
-    const padre = (data.padre || "").trim();             // Invitado 1
+    const padre = (data.padre || "").trim();             // Acompañante 1
     const acompanante = (data.acompanante || "").trim(); // Acompañante 2
     const acomp3 = (data.acomp3 || "").trim();           // Acompañante 3 (Gradas)
     const acomp4 = (data.acomp4 || "").trim();           // Acompañante 4 (Gradas)
@@ -239,7 +239,9 @@ function asegurarColumnasAcreditacion(hojaReg) {
 
   const rango = hojaReg.getRange(1, QR_TOKEN_COLUMN, 1, ATTENDANCE_HEADERS.length);
   const actuales = rango.getValues()[0].map(valor => String(valor || "").trim());
-  const incompatibles = actuales.some((valor, indice) => valor && valor !== ATTENDANCE_HEADERS[indice]);
+  const incompatibles = actuales.some((valor, indice) =>
+    valor && valor !== ATTENDANCE_HEADERS[indice] && !(indice === 1 && valor === "Ingreso Invitado 1")
+  );
   if (incompatibles) {
     throw new Error("Las columnas L a Q de Registrados ya contienen otros datos. Revisá la estructura antes de habilitar la acreditación.");
   }
@@ -483,6 +485,7 @@ function buscarAlumnosAcreditacion(ss, hojaReg, hojaUbi, texto) {
     const registro = registrosPorAlumno[alumnoNorm];
     const invitados = registro
       ? ATTENDEE_COLUMNS.map((columna, slot) => ({
+          slot: slot,
           nombre: valorRegistrado(registro[columna]),
           etiqueta: etiquetaInvitado(slot),
           ingresado: Boolean(registro[CHECKIN_START_COLUMN - 1 + slot]),
@@ -618,7 +621,7 @@ function obtenerHojaAcreditaciones(ss, crear) {
 }
 
 function etiquetaInvitado(slot) {
-  return ["Invitado 1", "Acompañante 2", "Acompañante 3", "Acompañante 4", "Acompañante 5"][slot];
+  return ["Acompañante 1", "Acompañante 2", "Acompañante 3", "Acompañante 4", "Acompañante 5"][slot];
 }
 
 function formatearFechaIngreso(valor) {
@@ -650,7 +653,7 @@ function enviarInvitacionMail(destinatario, alumno, padre, acompanante, invitado
   const asunto = "Invitación al Acto de Colación Egreso 2026 - " + alumno + " | Colegio San Diego";
 
   let bloqueAsistentes = "";
-  if (padre) bloqueAsistentes += `<p style="margin:6px 0;"><strong>Invitado 1:</strong> ${padre} — <em>${ubicacion}</em></p>`;
+  if (padre) bloqueAsistentes += `<p style="margin:6px 0;"><strong>Acompañante 1:</strong> ${padre} — <em>${ubicacion}</em></p>`;
   if (acompanante) bloqueAsistentes += `<p style="margin:6px 0;"><strong>Acompañante 2:</strong> ${acompanante} — <em>${ubicacion}</em></p>`;
 
   if (invitadosGradas.length > 0) {
@@ -696,7 +699,7 @@ function enviarInvitacionMail(destinatario, alumno, padre, acompanante, invitado
         </table>
 
         <div style="background-color: #fef3c7; border: 1px dashed #d97706; border-radius: 8px; padding: 16px; text-align: center; margin: 20px 0;">
-          <span style="display: block; font-size: 12px; text-transform: uppercase; color: #92400e; font-weight: bold;">Ubicación Asignada (Invitado 1 y Acompañante 2)</span>
+          <span style="display: block; font-size: 12px; text-transform: uppercase; color: #92400e; font-weight: bold;">Ubicación asignada a Acompañantes 1 y 2</span>
           <span style="display: block; font-size: 22px; font-weight: bold; color: #78350f; margin-top: 4px;">${ubicacion}</span>
           ${invitadosGradas.length > 0 ? `<span style="display: block; font-size: 13px; color: #92400e; margin-top: 8px;">Acompañantes adicionales: <strong>Gradas / público en general</strong></span>` : ""}
         </div>
