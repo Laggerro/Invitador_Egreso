@@ -14,6 +14,13 @@ const ATTENDANCE_HEADERS = [
   "Ingreso Acompañante 5"
 ];
 const MANUAL_HEADERS = ["Fecha de ingreso", "Alumno/a", "Invitado/a", "Tipo", "Usuario"];
+const SEARCH_CACHE_TTL_SECONDS = 300;
+const ROSTER_CACHE_TTL_SECONDS = 21600;
+const SEARCH_CACHE_KEYS = {
+  records: "acreditacion:busqueda:registros:v2",
+  students: "acreditacion:busqueda:alumnos:v1",
+  manualEntries: "acreditacion:busqueda:manuales:v1"
+};
 
 function doGet(e) {
   if (e && e.parameter && e.parameter.accion === "version") {
@@ -71,7 +78,6 @@ function procesarInvitacion(data) {
     if (!hojaUbi || !hojaReg) {
       return respuestaJSON({ ok: false, error: "No se encontraron las hojas necesarias en la planilla." });
     }
-    asegurarColumnasAcreditacion(hojaReg);
 
     const alumnoNorm = normalizarNombre(alumno);
 
@@ -202,6 +208,7 @@ function procesarInvitacion(data) {
     } else {
       hojaReg.appendRow(filaValores);
     }
+    invalidarCacheBusquedaAcreditacion("records");
 
     return respuestaJSON({
       ok: true,
@@ -221,13 +228,28 @@ function procesarInvitacion(data) {
 }
 
 function esAccionAcreditacion(accion) {
-  return ["resumen", "listadoInvitados", "detalleQr", "buscarInvitado", "buscarAlumno", "acreditarGrupo", "acreditarInvitado", "agregarManual"]
+  return ["resumen", "listadoInvitados", "detalleQr", "buscarInvitado", "buscarAlumno", "acreditarGrupo", "acreditarInvitado", "desacreditarInvitado", "agregarManual"]
     .indexOf(accion) !== -1;
 }
 
 function valorRegistrado(valor) {
   const texto = String(valor || "").trim();
   return texto === "No informado" ? "" : texto;
+}
+
+function configurarHojasAcreditacion() {
+  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const hojaReg = ss.getSheetByName(SHEET_REGISTRADOS);
+  const hojaUbi = ss.getSheetByName(SHEET_UBICACIONES);
+  if (!hojaReg || !hojaUbi) {
+    throw new Error("No se encontraron las hojas Ubicaciones y Registrados.");
+  }
+
+  asegurarColumnasAcreditacion(hojaReg);
+  let hojaManuales = ss.getSheetByName(SHEET_ACREDITACIONES);
+  if (!hojaManuales) hojaManuales = ss.insertSheet(SHEET_ACREDITACIONES);
+  asegurarEncabezadosAcreditaciones(hojaManuales);
+  Logger.log("Configuración de acreditación verificada.");
 }
 
 function asegurarColumnasAcreditacion(hojaReg) {
@@ -245,7 +267,8 @@ function asegurarColumnasAcreditacion(hojaReg) {
   if (incompatibles) {
     throw new Error("Las columnas L a Q de Registrados ya contienen otros datos. Revisá la estructura antes de habilitar la acreditación.");
   }
-  rango.setValues([ATTENDANCE_HEADERS]);
+  const necesitaActualizar = actuales.some((valor, indice) => valor !== ATTENDANCE_HEADERS[indice]);
+  if (necesitaActualizar) rango.setValues([ATTENDANCE_HEADERS]);
 }
 
 function generarTokenQR() {
@@ -302,7 +325,6 @@ function procesarAccionAcreditacion(data, usuario) {
     return respuestaJSON({ ok: false, error: "No se encontraron las hojas necesarias en la planilla." });
   }
 
-  asegurarColumnasAcreditacion(hojaReg);
   switch (data.accion) {
     case "resumen":
       return respuestaJSON(obtenerResumenAcreditacion(ss, hojaReg, hojaUbi));
@@ -317,9 +339,9 @@ function procesarAccionAcreditacion(data, usuario) {
     case "acreditarGrupo":
       return respuestaJSON(acreditarGrupo(ss, hojaReg, data.token, data.slots));
     case "acreditarInvitado":
-      return respuestaJSON(acreditarInvitado(hojaReg, data.alumno, data.slot));
+      return respuestaJSON(acreditarInvitado(hojaReg, data.alumno, data.slot, data.filaNumero, data.nombreInvitado));
     case "desacreditarInvitado":
-      return respuestaJSON(desacreditarInvitado(hojaReg, data.alumno, data.slot));
+      return respuestaJSON(desacreditarInvitado(hojaReg, data.alumno, data.slot, data.filaNumero, data.nombreInvitado));
     case "agregarManual":
       return respuestaJSON(agregarInvitadoManual(ss, hojaReg, data.alumno, data.nombre, usuario));
     default:
@@ -469,24 +491,22 @@ function buscarInvitados(ss, hojaReg, texto) {
   const consulta = normalizarBusqueda(texto);
   if (consulta.length < 2) return { ok: false, error: "Ingresá al menos dos letras del nombre." };
 
-  const registros = hojaReg.getDataRange().getValues();
+  const registros = obtenerRegistrosBusquedaAcreditacion(hojaReg);
   const coincidencias = [];
   for (let i = 1; i < registros.length; i++) {
-    const fila = registros[i];
-    const alumno = String(fila[1] || "").trim();
-    if (!alumno) continue;
+    const registro = registros[i];
 
-    ATTENDEE_COLUMNS.forEach((columna, slot) => {
-      const nombre = valorRegistrado(fila[columna]);
+    registro.invitados.forEach((nombre, slot) => {
       if (nombre && normalizarBusqueda(nombre).indexOf(consulta) !== -1) {
         coincidencias.push({
-          alumno: alumno,
+          alumno: registro.alumno,
+          filaNumero: registro.filaNumero,
           nombre: nombre,
           slot: slot,
           etiqueta: etiquetaInvitado(slot),
-          ubicacion: String(fila[2] || ""),
-          ingresado: Boolean(fila[CHECKIN_START_COLUMN - 1 + slot]),
-          fechaIngreso: formatearFechaIngreso(fila[CHECKIN_START_COLUMN - 1 + slot])
+          ubicacion: registro.ubicacion,
+          ingresado: registro.ingresos[slot].ingresado,
+          fechaIngreso: registro.ingresos[slot].fechaIngreso
         });
       }
     });
@@ -499,51 +519,49 @@ function buscarAlumnosAcreditacion(ss, hojaReg, hojaUbi, texto) {
   const consulta = normalizarBusqueda(texto);
   if (consulta.length < 2) return { ok: false, error: "Ingresá al menos dos letras del nombre del alumno/a." };
 
-  const registros = hojaReg.getDataRange().getValues();
+  const registros = obtenerRegistrosBusquedaAcreditacion(hojaReg);
   const registrosPorAlumno = {};
   for (let i = 1; i < registros.length; i++) {
-    const alumno = String(registros[i][1] || "").trim();
-    if (alumno) registrosPorAlumno[normalizarNombre(alumno)] = registros[i];
+    const registro = registros[i];
+    if (registro.alumno) registrosPorAlumno[registro.alumnoNorm] = registro;
   }
 
   const manualesPorAlumno = {};
-  const hojaManuales = obtenerHojaAcreditaciones(ss, false);
-  if (hojaManuales) {
-    const manuales = hojaManuales.getDataRange().getValues();
-    for (let i = 1; i < manuales.length; i++) {
-      const alumnoNorm = normalizarNombre(manuales[i][1]);
-      if (!alumnoNorm) continue;
-      if (!manualesPorAlumno[alumnoNorm]) manualesPorAlumno[alumnoNorm] = [];
-      manualesPorAlumno[alumnoNorm].push({
-        nombre: String(manuales[i][2] || ""),
-        fechaIngreso: formatearFechaIngreso(manuales[i][0])
-      });
-    }
+  const manuales = obtenerManualesBusquedaAcreditacion(ss);
+  for (let i = 0; i < manuales.length; i++) {
+    const manual = manuales[i];
+    if (!manual.alumnoNorm) continue;
+    if (!manualesPorAlumno[manual.alumnoNorm]) manualesPorAlumno[manual.alumnoNorm] = [];
+    manualesPorAlumno[manual.alumnoNorm].push({
+      nombre: manual.nombre,
+      fechaIngreso: manual.fechaIngreso
+    });
   }
 
-  const alumnos = hojaUbi.getDataRange().getValues();
+  const alumnos = obtenerAlumnosPadronBusquedaAcreditacion(hojaUbi);
   const vistos = {};
   const resultados = [];
   for (let i = 1; i < alumnos.length; i++) {
-    const alumno = String(alumnos[i][1] || "").trim();
-    const alumnoNorm = normalizarNombre(alumno);
-    if (!alumno || vistos[alumnoNorm] || normalizarBusqueda(alumno).indexOf(consulta) === -1) continue;
+    const alumno = alumnos[i];
+    const alumnoNorm = alumno.alumnoNorm;
+    if (!alumno.alumno || vistos[alumnoNorm] || alumno.busqueda.indexOf(consulta) === -1) continue;
     vistos[alumnoNorm] = true;
 
     const registro = registrosPorAlumno[alumnoNorm];
     const invitados = registro
-      ? ATTENDEE_COLUMNS.map((columna, slot) => ({
+      ? registro.invitados.map((nombre, slot) => ({
           slot: slot,
-          nombre: valorRegistrado(registro[columna]),
+          nombre: nombre,
           etiqueta: etiquetaInvitado(slot),
-          ingresado: Boolean(registro[CHECKIN_START_COLUMN - 1 + slot]),
-          fechaIngreso: formatearFechaIngreso(registro[CHECKIN_START_COLUMN - 1 + slot])
+          ingresado: registro.ingresos[slot].ingresado,
+          fechaIngreso: registro.ingresos[slot].fechaIngreso
         })).filter(invitado => invitado.nombre)
       : [];
 
     resultados.push({
-      alumno: alumno,
-      ubicacion: registro ? String(registro[2] || "") : String(alumnos[i][2] || ""),
+      alumno: alumno.alumno,
+      filaNumero: registro ? registro.filaNumero : null,
+      ubicacion: registro ? registro.ubicacion : alumno.ubicacion,
       invitacionRegistrada: Boolean(registro),
       invitados: invitados,
       ingresosManuales: manualesPorAlumno[alumnoNorm] || []
@@ -551,6 +569,130 @@ function buscarAlumnosAcreditacion(ss, hojaReg, hojaUbi, texto) {
   }
 
   return { ok: true, resultados: resultados.slice(0, 100), limiteAlcanzado: resultados.length > 100 };
+}
+
+function obtenerRegistrosBusquedaAcreditacion(hojaReg) {
+  return obtenerDatosBusquedaCacheados(SEARCH_CACHE_KEYS.records, SEARCH_CACHE_TTL_SECONDS, function() {
+    const filas = hojaReg.getDataRange().getValues();
+    const registros = [filas[0] || []];
+    for (let i = 1; i < filas.length; i++) {
+      const fila = filas[i];
+      const alumno = String(fila[1] || "").trim();
+      if (!alumno) continue;
+      registros.push({
+        filaNumero: i + 1,
+        alumno: alumno,
+        alumnoNorm: normalizarNombre(alumno),
+        ubicacion: String(fila[2] || ""),
+        invitados: ATTENDEE_COLUMNS.map(columna => valorRegistrado(fila[columna])),
+        ingresos: ATTENDEE_COLUMNS.map(function(_, slot) {
+          const fecha = fila[CHECKIN_START_COLUMN - 1 + slot];
+          return {
+            ingresado: Boolean(fecha),
+            fechaIngreso: formatearFechaIngreso(fecha)
+          };
+        })
+      });
+    }
+    return registros;
+  });
+}
+
+function obtenerAlumnosPadronBusquedaAcreditacion(hojaUbi) {
+  return obtenerDatosBusquedaCacheados(SEARCH_CACHE_KEYS.students, ROSTER_CACHE_TTL_SECONDS, function() {
+    const filas = hojaUbi.getDataRange().getValues();
+    const alumnos = [filas[0] || []];
+    for (let i = 1; i < filas.length; i++) {
+      const alumno = String(filas[i][1] || "").trim();
+      alumnos.push({
+        alumno: alumno,
+        alumnoNorm: normalizarNombre(alumno),
+        busqueda: normalizarBusqueda(alumno),
+        ubicacion: String(filas[i][2] || "")
+      });
+    }
+    return alumnos;
+  });
+}
+
+function obtenerManualesBusquedaAcreditacion(ss) {
+  return obtenerDatosBusquedaCacheados(SEARCH_CACHE_KEYS.manualEntries, SEARCH_CACHE_TTL_SECONDS, function() {
+    const hojaManuales = obtenerHojaAcreditaciones(ss, false);
+    if (!hojaManuales) return [];
+    const filas = hojaManuales.getDataRange().getValues();
+    return filas.slice(1).map(function(fila) {
+      return {
+        alumnoNorm: normalizarNombre(fila[1]),
+        nombre: String(fila[2] || ""),
+        fechaIngreso: formatearFechaIngreso(fila[0])
+      };
+    });
+  });
+}
+
+function obtenerDatosBusquedaCacheados(clave, duracion, cargar) {
+  const cache = CacheService.getScriptCache();
+  const contenido = cache.get(clave);
+  if (contenido !== null) {
+    try {
+      return JSON.parse(contenido);
+    } catch (error) {
+      Logger.log("Caché de búsqueda inválida (" + clave + "): " + error.message);
+      cache.remove(clave);
+    }
+  }
+
+  const datos = cargar();
+  try {
+    cache.put(clave, JSON.stringify(datos), duracion);
+  } catch (error) {
+    Logger.log("No se pudo guardar la caché de búsqueda (" + clave + "): " + error.message);
+  }
+  return datos;
+}
+
+function invalidarCacheBusquedaAcreditacion(tipo) {
+  CacheService.getScriptCache().remove(SEARCH_CACHE_KEYS[tipo]);
+}
+
+function actualizarCacheIngresosAcreditacion(numeroFila, ingresos) {
+  let cache = null;
+  const clave = SEARCH_CACHE_KEYS.records;
+  try {
+    cache = CacheService.getScriptCache();
+    const contenido = cache.get(clave);
+    if (contenido === null) return;
+
+    const registros = JSON.parse(contenido);
+    let registroEncontrado = null;
+    for (let i = 1; i < registros.length; i++) {
+      if (registros[i].filaNumero === numeroFila) {
+        registroEncontrado = registros[i];
+        break;
+      }
+    }
+    if (!registroEncontrado) {
+      cache.remove(clave);
+      return;
+    }
+
+    registroEncontrado.ingresos = ingresos.map(function(fecha) {
+      return {
+        ingresado: Boolean(fecha),
+        fechaIngreso: formatearFechaIngreso(fecha)
+      };
+    });
+    cache.put(clave, JSON.stringify(registros), SEARCH_CACHE_TTL_SECONDS);
+  } catch (error) {
+    Logger.log("No se pudo actualizar la caché de ingresos: " + error.message);
+    if (cache) {
+      try {
+        cache.remove(clave);
+      } catch (errorInvalidacion) {
+        Logger.log("No se pudo invalidar la caché de ingresos: " + errorInvalidacion.message);
+      }
+    }
+  }
 }
 
 function acreditarGrupo(ss, hojaReg, token, slots) {
@@ -582,6 +724,7 @@ function acreditarGrupo(ss, hojaReg, token, slots) {
 
   if (nuevos > 0) {
     hojaReg.getRange(filaEncontrada.numero, CHECKIN_START_COLUMN, 1, ingresos.length).setValues([ingresos]);
+    actualizarCacheIngresosAcreditacion(filaEncontrada.numero, ingresos);
   }
   return {
     ok: true,
@@ -590,44 +733,94 @@ function acreditarGrupo(ss, hojaReg, token, slots) {
   };
 }
 
-function acreditarInvitado(hojaReg, alumno, slot) {
+function acreditarInvitado(hojaReg, alumno, slot, filaNumero, nombreEsperado) {
   const alumnoNorm = normalizarNombre(alumno);
   const numeroSlot = Number(slot);
   if (!alumnoNorm || !Number.isInteger(numeroSlot) || numeroSlot < 0 || numeroSlot >= ATTENDEE_COLUMNS.length) {
     return { ok: false, error: "La selección del invitado no es válida." };
   }
 
-  const registros = hojaReg.getDataRange().getValues();
+  const filaDirecta = buscarFilaPorAlumno(hojaReg, alumno, filaNumero);
+  const registros = filaDirecta ? [[], filaDirecta.valores] : hojaReg.getDataRange().getValues();
   for (let i = 1; i < registros.length; i++) {
     if (normalizarNombre(registros[i][1]) !== alumnoNorm) continue;
     const nombre = valorRegistrado(registros[i][ATTENDEE_COLUMNS[numeroSlot]]);
     if (!nombre) return { ok: false, error: "Ese acompañante no figura en la invitación." };
+    if (nombreEsperado && normalizarNombre(nombre) !== normalizarNombre(nombreEsperado)) {
+      return { ok: false, error: "La invitación cambió desde la búsqueda. Volvé a buscar al alumno/a." };
+    }
     const actual = registros[i][CHECKIN_START_COLUMN - 1 + numeroSlot];
     if (actual) return { ok: true, yaIngresado: true, nombre: nombre };
-    hojaReg.getRange(i + 1, CHECKIN_START_COLUMN + numeroSlot).setValue(new Date());
+    const fechaIngreso = new Date();
+    const numeroFila = filaDirecta ? filaDirecta.numero : i + 1;
+    hojaReg.getRange(numeroFila, CHECKIN_START_COLUMN + numeroSlot).setValue(fechaIngreso);
+    const ingresos = registros[i].slice(CHECKIN_START_COLUMN - 1, CHECKIN_START_COLUMN - 1 + ATTENDEE_COLUMNS.length);
+    ingresos[numeroSlot] = fechaIngreso;
+    actualizarCacheIngresosAcreditacion(numeroFila, ingresos);
     return { ok: true, yaIngresado: false, nombre: nombre };
   }
   return { ok: false, error: "No se encontró una invitación para ese alumno/a." };
 }
 
-function desacreditarInvitado(hojaReg, alumno, slot) {
+function desacreditarInvitado(hojaReg, alumno, slot, filaNumero, nombreEsperado) {
   const alumnoNorm = normalizarNombre(alumno);
   const numeroSlot = Number(slot);
   if (!alumnoNorm || !Number.isInteger(numeroSlot) || numeroSlot < 0 || numeroSlot >= ATTENDEE_COLUMNS.length) {
     return { ok: false, error: "La selección del acompañante no es válida." };
   }
 
-  const registros = hojaReg.getDataRange().getValues();
+  const filaDirecta = buscarFilaPorAlumno(hojaReg, alumno, filaNumero);
+  const registros = filaDirecta ? [[], filaDirecta.valores] : hojaReg.getDataRange().getValues();
   for (let i = 1; i < registros.length; i++) {
     if (normalizarNombre(registros[i][1]) !== alumnoNorm) continue;
     const nombre = valorRegistrado(registros[i][ATTENDEE_COLUMNS[numeroSlot]]);
     if (!nombre) return { ok: false, error: "Ese acompañante no figura en la invitación." };
+    if (nombreEsperado && normalizarNombre(nombre) !== normalizarNombre(nombreEsperado)) {
+      return { ok: false, error: "La invitación cambió desde la búsqueda. Volvé a buscar al alumno/a." };
+    }
     const actual = registros[i][CHECKIN_START_COLUMN - 1 + numeroSlot];
     if (!actual) return { ok: true, yaDesacreditado: true, nombre: nombre };
-    hojaReg.getRange(i + 1, CHECKIN_START_COLUMN + numeroSlot).clearContent();
+    const numeroFila = filaDirecta ? filaDirecta.numero : i + 1;
+    hojaReg.getRange(numeroFila, CHECKIN_START_COLUMN + numeroSlot).clearContent();
+    const ingresos = registros[i].slice(CHECKIN_START_COLUMN - 1, CHECKIN_START_COLUMN - 1 + ATTENDEE_COLUMNS.length);
+    ingresos[numeroSlot] = "";
+    actualizarCacheIngresosAcreditacion(numeroFila, ingresos);
     return { ok: true, yaDesacreditado: false, nombre: nombre };
   }
   return { ok: false, error: "No se encontró una invitación para ese alumno/a." };
+}
+
+function buscarFilaPorAlumno(hojaReg, alumno, filaNumero) {
+  const alumnoNorm = normalizarNombre(alumno);
+  const numeroFila = Number(filaNumero);
+  if (Number.isInteger(numeroFila) && numeroFila > 1 && numeroFila <= hojaReg.getLastRow()) {
+    const valores = hojaReg.getRange(
+      numeroFila,
+      2,
+      1,
+      CHECKIN_START_COLUMN + ATTENDEE_COLUMNS.length - 2
+    ).getValues()[0];
+    if (normalizarNombre(valores[0]) === alumnoNorm) {
+      const fila = Array(CHECKIN_START_COLUMN + ATTENDEE_COLUMNS.length - 1).fill("");
+      fila[1] = valores[0];
+      fila[2] = valores[1];
+      ATTENDEE_COLUMNS.forEach(columna => {
+        fila[columna] = valores[columna - 1];
+      });
+      for (let slot = 0; slot < ATTENDEE_COLUMNS.length; slot++) {
+        fila[CHECKIN_START_COLUMN - 1 + slot] = valores[CHECKIN_START_COLUMN - 2 + slot];
+      }
+      return { numero: numeroFila, valores: fila };
+    }
+  }
+
+  const registros = hojaReg.getDataRange().getValues();
+  for (let i = 1; i < registros.length; i++) {
+    if (normalizarNombre(registros[i][1]) === alumnoNorm) {
+      return { numero: i + 1, valores: registros[i] };
+    }
+  }
+  return null;
 }
 
 function agregarInvitadoManual(ss, hojaReg, alumno, nombre, usuario) {
@@ -657,6 +850,7 @@ function agregarInvitadoManual(ss, hojaReg, alumno, nombre, usuario) {
 
   const fecha = new Date();
   hojaManuales.appendRow([fecha, alumnoLimpio, nombreLimpio, "Manual", usuario]);
+  invalidarCacheBusquedaAcreditacion("manualEntries");
   return { ok: true, alumno: alumnoLimpio, nombre: nombreLimpio, fechaIngreso: formatearFechaIngreso(fecha) };
 }
 
@@ -673,9 +867,16 @@ function buscarFilaPorToken(hojaReg, token) {
 
 function obtenerHojaAcreditaciones(ss, crear) {
   let hoja = ss.getSheetByName(SHEET_ACREDITACIONES);
-  if (!hoja && crear) hoja = ss.insertSheet(SHEET_ACREDITACIONES);
+  if (!hoja && crear) {
+    hoja = ss.insertSheet(SHEET_ACREDITACIONES);
+    asegurarEncabezadosAcreditaciones(hoja);
+  }
   if (!hoja) return null;
 
+  return hoja;
+}
+
+function asegurarEncabezadosAcreditaciones(hoja) {
   if (hoja.getLastRow() === 0) {
     hoja.getRange(1, 1, 1, MANUAL_HEADERS.length).setValues([MANUAL_HEADERS]);
   } else {
@@ -683,9 +884,9 @@ function obtenerHojaAcreditaciones(ss, crear) {
       .map(valor => String(valor || "").trim());
     const incompatibles = actuales.some((valor, indice) => valor && valor !== MANUAL_HEADERS[indice]);
     if (incompatibles) throw new Error("La hoja Acreditaciones ya existe con encabezados distintos.");
-    hoja.getRange(1, 1, 1, MANUAL_HEADERS.length).setValues([MANUAL_HEADERS]);
+    const necesitaActualizar = actuales.some((valor, indice) => valor !== MANUAL_HEADERS[indice]);
+    if (necesitaActualizar) hoja.getRange(1, 1, 1, MANUAL_HEADERS.length).setValues([MANUAL_HEADERS]);
   }
-  return hoja;
 }
 
 function etiquetaInvitado(slot) {

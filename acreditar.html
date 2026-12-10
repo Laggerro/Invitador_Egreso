@@ -475,7 +475,7 @@
     return result;
   }
 
-  async function cargarResumen() {
+  async function cargarResumen(silencioso) {
     const result = await solicitarAPI("resumen");
     const resumen = result.resumen;
     document.getElementById("stat-ingresaron").textContent = resumen.ingresaron;
@@ -511,7 +511,7 @@
     const select = document.getElementById("manual-alumno");
     select.replaceChildren(new Option("Seleccioná un alumno/a", ""));
     alumnos.forEach(nombre => select.add(new Option(nombre, nombre)));
-    mostrarMensaje("", "");
+    if (!silencioso) mostrarMensaje("", "");
   }
 
   async function cargarListadoInvitados() {
@@ -994,9 +994,9 @@
           acreditar.textContent = invitado.ingresado ? "Deshacer acreditación" : "Acreditar ingreso";
           acreditar.addEventListener("click", () => {
             if (invitado.ingresado) {
-              desacreditarAcompanante(resultado.alumno, slot, invitado.nombre, buscarAlumno);
+              desacreditarAcompanante(resultado.alumno, slot, invitado.nombre, resultado.filaNumero, buscarAlumno);
             } else {
-              acreditarAcompanante(resultado.alumno, slot, buscarAlumno);
+              acreditarAcompanante(resultado.alumno, slot, invitado.nombre, resultado.filaNumero, buscarAlumno);
             }
           });
           item.appendChild(acreditar);
@@ -1037,9 +1037,9 @@
         : "Acreditar ingreso";
       boton.addEventListener("click", () => {
         if (resultado.ingresado) {
-          desacreditarAcompanante(resultado.alumno, slot, resultado.nombre, buscarPorNombre);
+          desacreditarAcompanante(resultado.alumno, slot, resultado.nombre, resultado.filaNumero, buscarPorNombre);
         } else {
-          acreditarAcompanante(resultado.alumno, slot, buscarPorNombre);
+          acreditarAcompanante(resultado.alumno, slot, resultado.nombre, resultado.filaNumero, buscarPorNombre);
         }
       });
       fila.append(info, boton);
@@ -1047,35 +1047,43 @@
     });
   }
 
-  async function acreditarAcompanante(alumno, slot, actualizarResultados) {
+  async function acreditarAcompanante(alumno, slot, nombreEsperado, filaNumero, actualizarResultados) {
     try {
       const result = await solicitarAPI("acreditarInvitado", {
         alumno: alumno,
-        slot: slot
+        slot: slot,
+        filaNumero: filaNumero,
+        nombreInvitado: nombreEsperado
       });
       await actualizarResultados();
-      await cargarResumen();
       mostrarMensaje(result.yaIngresado ? "Esa persona ya estaba acreditada." : "Ingreso registrado para " + result.nombre + ".", "success");
+      cargarResumen(true).catch(error => {
+        mostrarMensaje("El ingreso se guardó, pero no se pudo actualizar el resumen: " + error.message, "error");
+      });
     } catch (error) {
       mostrarMensaje(error.message, "error");
     }
   }
 
-  async function desacreditarAcompanante(alumno, slot, nombre, actualizarResultados) {
+  async function desacreditarAcompanante(alumno, slot, nombre, filaNumero, actualizarResultados) {
     if (!window.confirm("¿Confirmás anular la acreditación de " + nombre + "?")) return false;
     try {
       const result = await solicitarAPI("desacreditarInvitado", {
         alumno: alumno,
-        slot: slot
+        slot: slot,
+        filaNumero: filaNumero,
+        nombreInvitado: nombre
       });
       await actualizarResultados();
-      await cargarResumen();
       mostrarMensaje(
         result.yaDesacreditado
           ? "La acreditación de " + result.nombre + " ya estaba anulada."
           : "Se anuló la acreditación de " + result.nombre + ".",
         "success"
       );
+      cargarResumen(true).catch(error => {
+        mostrarMensaje("La acreditación se anuló, pero no se pudo actualizar el resumen: " + error.message, "error");
+      });
       return true;
     } catch (error) {
       mostrarMensaje(error.message, "error");
