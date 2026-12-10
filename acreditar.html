@@ -992,11 +992,27 @@
           acreditar.type = "button";
           acreditar.className = (invitado.ingresado ? "secondary" : "primary") + " student-checkin-button";
           acreditar.textContent = invitado.ingresado ? "Deshacer acreditación" : "Acreditar ingreso";
+          const actualizarEstado = (ingresado, fechaIngreso) => {
+            invitado.ingresado = ingresado;
+            if (fechaIngreso !== undefined) invitado.fechaIngreso = fechaIngreso;
+            estado.className = ingresado ? "student-guest-status" : "muted";
+            estado.textContent = ingresado
+              ? "Acreditado" + (invitado.fechaIngreso ? " · " + invitado.fechaIngreso : "")
+              : "Pendiente de acreditar";
+            acreditar.disabled = false;
+            acreditar.className = (ingresado ? "secondary" : "primary") + " student-checkin-button";
+            acreditar.textContent = ingresado ? "Deshacer acreditación" : "Acreditar ingreso";
+          };
           acreditar.addEventListener("click", () => {
             if (invitado.ingresado) {
-              desacreditarAcompanante(resultado.alumno, slot, invitado.nombre, resultado.filaNumero, buscarAlumno);
+              if (!window.confirm("¿Confirmás anular la acreditación de " + invitado.nombre + "?")) return;
+              acreditar.disabled = true;
+              acreditar.textContent = "Procesando...";
+              desacreditarAcompanante(resultado.alumno, slot, invitado.nombre, resultado.filaNumero, actualizarEstado);
             } else {
-              acreditarAcompanante(resultado.alumno, slot, invitado.nombre, resultado.filaNumero, buscarAlumno);
+              acreditar.disabled = true;
+              acreditar.textContent = "Procesando...";
+              acreditarAcompanante(resultado.alumno, slot, invitado.nombre, resultado.filaNumero, actualizarEstado);
             }
           });
           item.appendChild(acreditar);
@@ -1035,11 +1051,23 @@
       boton.textContent = resultado.ingresado
         ? "Deshacer acreditación"
         : "Acreditar ingreso";
+      const actualizarEstado = ingresado => {
+        resultado.ingresado = ingresado;
+        fila.className = "result " + (slot < 2 ? "result-seated" : "result-stands");
+        boton.disabled = false;
+        boton.className = ingresado ? "secondary" : "primary";
+        boton.textContent = ingresado ? "Deshacer acreditación" : "Acreditar ingreso";
+      };
       boton.addEventListener("click", () => {
         if (resultado.ingresado) {
-          desacreditarAcompanante(resultado.alumno, slot, resultado.nombre, resultado.filaNumero, buscarPorNombre);
+          if (!window.confirm("¿Confirmás anular la acreditación de " + resultado.nombre + "?")) return;
+          boton.disabled = true;
+          boton.textContent = "Procesando...";
+          desacreditarAcompanante(resultado.alumno, slot, resultado.nombre, resultado.filaNumero, actualizarEstado);
         } else {
-          acreditarAcompanante(resultado.alumno, slot, resultado.nombre, resultado.filaNumero, buscarPorNombre);
+          boton.disabled = true;
+          boton.textContent = "Procesando...";
+          acreditarAcompanante(resultado.alumno, slot, resultado.nombre, resultado.filaNumero, actualizarEstado);
         }
       });
       fila.append(info, boton);
@@ -1047,7 +1075,7 @@
     });
   }
 
-  async function acreditarAcompanante(alumno, slot, nombreEsperado, filaNumero, actualizarResultados) {
+  async function acreditarAcompanante(alumno, slot, nombreEsperado, filaNumero, actualizarEstado) {
     try {
       const result = await solicitarAPI("acreditarInvitado", {
         alumno: alumno,
@@ -1055,18 +1083,18 @@
         filaNumero: filaNumero,
         nombreInvitado: nombreEsperado
       });
-      await actualizarResultados();
+      actualizarEstado(true, result.fechaIngreso || "");
       mostrarMensaje(result.yaIngresado ? "Esa persona ya estaba acreditada." : "Ingreso registrado para " + result.nombre + ".", "success");
       cargarResumen(true).catch(error => {
         mostrarMensaje("El ingreso se guardó, pero no se pudo actualizar el resumen: " + error.message, "error");
       });
     } catch (error) {
+      actualizarEstado(false);
       mostrarMensaje(error.message, "error");
     }
   }
 
-  async function desacreditarAcompanante(alumno, slot, nombre, filaNumero, actualizarResultados) {
-    if (!window.confirm("¿Confirmás anular la acreditación de " + nombre + "?")) return false;
+  async function desacreditarAcompanante(alumno, slot, nombre, filaNumero, actualizarEstado) {
     try {
       const result = await solicitarAPI("desacreditarInvitado", {
         alumno: alumno,
@@ -1074,7 +1102,7 @@
         filaNumero: filaNumero,
         nombreInvitado: nombre
       });
-      await actualizarResultados();
+      actualizarEstado(false, "");
       mostrarMensaje(
         result.yaDesacreditado
           ? "La acreditación de " + result.nombre + " ya estaba anulada."
@@ -1086,6 +1114,7 @@
       });
       return true;
     } catch (error) {
+      actualizarEstado(true);
       mostrarMensaje(error.message, "error");
       return false;
     }

@@ -750,14 +750,26 @@ function acreditarInvitado(hojaReg, alumno, slot, filaNumero, nombreEsperado) {
       return { ok: false, error: "La invitación cambió desde la búsqueda. Volvé a buscar al alumno/a." };
     }
     const actual = registros[i][CHECKIN_START_COLUMN - 1 + numeroSlot];
-    if (actual) return { ok: true, yaIngresado: true, nombre: nombre };
+    if (actual) {
+      return {
+        ok: true,
+        yaIngresado: true,
+        nombre: nombre,
+        fechaIngreso: formatearFechaIngreso(actual)
+      };
+    }
     const fechaIngreso = new Date();
     const numeroFila = filaDirecta ? filaDirecta.numero : i + 1;
     hojaReg.getRange(numeroFila, CHECKIN_START_COLUMN + numeroSlot).setValue(fechaIngreso);
     const ingresos = registros[i].slice(CHECKIN_START_COLUMN - 1, CHECKIN_START_COLUMN - 1 + ATTENDEE_COLUMNS.length);
     ingresos[numeroSlot] = fechaIngreso;
     actualizarCacheIngresosAcreditacion(numeroFila, ingresos);
-    return { ok: true, yaIngresado: false, nombre: nombre };
+    return {
+      ok: true,
+      yaIngresado: false,
+      nombre: nombre,
+      fechaIngreso: formatearFechaIngreso(fechaIngreso)
+    };
   }
   return { ok: false, error: "No se encontró una invitación para ese alumno/a." };
 }
